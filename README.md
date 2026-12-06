@@ -2,53 +2,62 @@
 
 **Detect. Understand. Protect.**
 
-ScamShield AI is an AI-powered digital scam detection platform designed to help users verify suspicious messages, URLs, emails, and screenshots before clicking links, replying, or disclosing sensitive credentials.
+ScamShield AI is an AI-powered digital scam detection platform designed to help users verify suspicious messages, URLs, emails, screenshots, and combined artifacts before clicking links, replying, or disclosing sensitive credentials.
 
-> **Current Phase:** **Phase 2 — AI Detection & Threat Intelligence Integration**
+> **Current Phase:** **Phase 3 — Intelligent Risk Engine & Explainable AI**
 >
-> Phase 2 connects the Universal Scanner to real backend detection endpoints powered by Google Gemini (`@google/genai`), Google Safe Browsing API v5, optional VirusTotal v3 lookups, `mailparser`, Multer in-memory image inspection, and deterministic social-engineering/fake-offer analysis. Mock dashboard statistics and history archive remain clearly labelled until Phase 4 database integration, and risk scoring activates in Phase 3.
+> Phase 3 adds deterministic, reproducible risk scoring (0–100), multi-source evidence aggregation (`Gemini`, `Google Safe Browsing v5`, `VirusTotal v3`, `URLhaus`, `PhishTank`, and deterministic rules), multi-label threat classification, independent confidence assessment, explainable per-indicator analysis (English & Hindi), context-specific recommendations, and `POST /api/analyze/combined`. Dashboard summary statistics and the Phase 1 demo archive remain clearly labelled as mock data until Phase 4 database persistence.
 
 ---
 
-## Features (Phases 1 & 2)
+## Features (Phases 1–3)
 
-- **Landing Experience (`/`)**
-  - Brand identity, security-first visual hierarchy, and hero preview card
-  - Multi-vector capability overview, 3-step workflow explanation, and privacy architecture section
-- **Security Overview Dashboard (`/dashboard`)**
-  - Total scans, threats detected, high-risk scans, and average confidence KPIs (mock Phase 1 data until Phase 4)
-  - Interactive Recharts risk distribution donut chart and 7-day scan vs. threat telemetry chart
-  - Quick scan launch actions and recent activity feed linked to detailed threat reports
+- **Landing Experience (`/`)** — Brand identity, capability overview, workflow explanation, and security architecture
+- **Security Overview Dashboard (`/dashboard`)** — Mock Phase 1 KPIs and Recharts visualizations (preserved until Phase 4)
 - **Live Universal Scanner (`/scanner`)**
-  - **Message Scanner (`POST /api/analyze/message`):** SMS, WhatsApp, Telegram, fake job offers, advance-fee, lottery, scholarship, investment scams, OTP theft, and urgency coercion analysis
-  - **URL Scanner (`POST /api/analyze/url`):** Safe SSRF-protected URL parsing, deterministic structural checks, Google Safe Browsing v5 lookups (`SOCIAL_ENGINEERING`, `MALWARE`, `UNWANTED_SOFTWARE`), optional VirusTotal v3 checks, and Gemini explanation
-  - **Email Scanner (`POST /api/analyze/email`):** Sender address, display-name mismatch, Reply-To mismatch, link extraction, social-engineering analysis, raw `.eml` parsing via `mailparser`, and honest `SPF/DKIM/DMARC` unverified status for pasted content
-  - **Screenshot Scanner (`POST /api/analyze/image`):** In-memory PNG/JPEG/WEBP upload (`multer`) with magic-byte validation, explicit user consent checkbox, and Gemini multimodal text extraction + threat pattern detection (zero permanent image storage)
-- **Threat Results Inspector (`/results` & `/results/:analysisId`)**
-  - Displays live Phase 2 analysis verdicts, threat types, AI confidence, provider availability status (`Gemini`, `Safe Browsing v5`, `VirusTotal v3`), extracted screenshot text, URL/email inspection summaries, indicators, plain-text evidence, explanation, and recommendations
-  - Preserves Phase 1 demonstration report previews (`SCN-2026-...`) for archived mock examples
-- **Scan History (`/history`)**
-  - Displays current-session live Phase 2 analyses alongside the searchable, filterable Phase 1 mock archive table (`Scan ID`, `Scan Type`, `Risk Score`, `Category`, `Date`, `Status`)
+  - **Message (`POST /api/analyze/message`)**: Social-engineering, OTP theft, fake job offers, advance-fee, lottery, scholarship, investment fraud, and embedded URL checks
+  - **URL (`POST /api/analyze/url`)**: SSRF-protected URL parsing, structural inspection, Safe Browsing v5 (`application/x-protobuf`), optional VirusTotal v3, URLhaus, PhishTank, and Gemini reasoning
+  - **Email (`POST /api/analyze/email`)**: Sender/display-name/Reply-To mismatch checks, `.eml` parsing (`mailparser`), link checks, and honest unverified SPF/DKIM/DMARC status
+  - **Screenshot (`POST /api/analyze/image`)**: In-memory PNG/JPEG/WEBP upload (`multer`) with magic-byte validation, explicit user consent, and Gemini Vision OCR + threat analysis
+  - **Combined (`POST /api/analyze/combined`)**: Multi-artifact correlation invoking only applicable detection modules
+  - **Multilingual Output (`English` / `हिन्दी`)**: Language selector on Universal Scanner generating English or Hindi explanations and safety actions while keeping machine-readable categories and verbatim evidence consistent
+- **Explainable Risk Results (`/results` & `/results/:scanId`)**
+  - Prominent 0–100 Risk Gauge & Risk Level (`LOW`, `MODERATE`, `HIGH`, `CRITICAL`)
+  - Separate Confidence Assessment (`LOW`, `MODERATE`, `HIGH` + source-agreement explanation)
+  - Verification Status (`VERIFIED_THREAT`, `SUSPICIOUS_UNVERIFIED`, `NO_KNOWN_THREAT_FOUND`, `INCONCLUSIVE`)
+  - Visual separation between Confirmed Threats (`CONFIRMED_THREAT`) and Suspicious Indicators (`SUSPICIOUS_INDICATOR`)
+  - Per-indicator Explainable AI breakdown (`What Was Detected`, `Where It Appeared`, `Why Suspicious`, `Supporting Evidence`, `What Remains Uncertain`)
+  - Source Verification Status cards and context-specific recommendations (including India `1930` / `cybercrime.gov.in` guidance when financial fraud is detected)
 
 ---
 
-## Technology Stack
+## Risk Scoring Methodology (Phase 3)
 
-### Frontend
-- **React 18** + **TypeScript** + **Vite**
-- **Tailwind CSS** + **shadcn/ui** (Radix UI primitives)
-- **Lucide React** icons
-- **React Router** (`react-router-dom`)
-- **Recharts** for risk distribution and telemetry charts
+ScamShield AI uses a deterministic, configurable, capped-bucket scoring engine ([riskScoring.service.ts](file:///g:/PromptWars%20x%20Sphoorthy/ScamShield-AI/backend/src/services/riskScoring.service.ts)):
 
-### Backend
-- **Node.js** + **Express** + **TypeScript**
-- **Google GenAI SDK** (`@google/genai`) for structured JSON text and multimodal image analysis
-- **Google Safe Browsing API v5** (`GET /v5/urls:search`)
-- **VirusTotal API v3** (`GET /api/v3/urls/{id}`, optional)
-- **Multer** (in-memory multipart uploads) & **mailparser** (`.eml`/RFC-5322 email parsing)
-- **Zod**, **Helmet**, **CORS**, **Express Rate Limit**, and **dotenv**
-- **Vitest** + **Supertest** for automated unit & API integration tests
+| Signal Bucket | Initial Max Weight |
+| :--- | :---: |
+| Confirmed malicious URL reputation | **40** |
+| OTP or credential theft | **20** |
+| Urgency and manipulation | **10** |
+| Brand impersonation | **10** |
+| Fake offers and rewards | **10** |
+| Suspicious domain characteristics | **10** |
+| **Maximum Total** | **100** |
+
+**Classification Tiers:**
+- `0–24`: `LOW`
+- `25–49`: `MODERATE`
+- `50–74`: `HIGH`
+- `75–100`: `CRITICAL`
+
+**Key Rules:**
+- **A risk score is not a probability of fraud.**
+- Overlapping findings from multiple sources inside the same bucket are correlated and capped to prevent double-counting.
+- Confirmed reputation matches outweigh weak linguistic signals.
+- Unavailable or unconfigured APIs are reported honestly and are never treated as proof of safety.
+- Identical evidence always yields identical risk scores.
+- Confidence (`LOW | MODERATE | HIGH`) is calculated independently from `riskScore` based on source availability, agreement, and evidence quality.
 
 ---
 
@@ -59,72 +68,31 @@ ScamShield-AI/
 ├── frontend/
 │   ├── src/
 │   │   ├── assets/          # Brand SVG emblem & sample screenshot asset
-│   │   ├── components/      # Reusable UI primitives, scanner forms, charts & badges
-│   │   ├── hooks/           # API health check hook & session scan store context
-│   │   ├── layouts/         # PublicLayout (landing) & AppLayout (sidebar workspace)
+│   │   ├── components/      # UI primitives, scanner forms (incl. Combined), RiskGauge, charts
+│   │   ├── hooks/           # API health check hook & session scan store
+│   │   ├── layouts/         # PublicLayout & AppLayout
 │   │   ├── pages/           # Landing, Dashboard, Scanner, Results, History, NotFound
 │   │   ├── services/        # Typed API client, health, live analysis & Phase 1 mock archive
-│   │   ├── types/           # TypeScript domain models for live & mock reports
-│   │   ├── utils/           # Classname helper, validators, formatters & risk styles
-│   │   ├── App.tsx
-│   │   ├── main.tsx
-│   │   └── index.css
+│   │   ├── types/           # TypeScript domain models
+│   │   └── utils/           # Classname helper, validators, formatters & risk styles
 │   ├── .env.example
-│   ├── components.json
-│   ├── package.json
-│   ├── tailwind.config.ts
-│   ├── tsconfig.json
-│   └── vite.config.ts
+│   └── package.json
 ├── backend/
 │   ├── src/
 │   │   ├── config/          # Zod-validated environment configuration
-│   │   ├── controllers/     # health, scan validation & live analysis controllers
+│   │   ├── controllers/     # health, scan validation & analysis controllers
 │   │   ├── middleware/      # Helmet/CORS/rate-limit, Zod validator, multer upload, error handler
-│   │   ├── routes/          # /api/health, /api/scans, /api/analyze routes
-│   │   ├── services/        # Gemini, Safe Browsing v5, VirusTotal v3 & 4 domain analyzers
-│   │   ├── types/           # API & Phase 2 analysis TypeScript contracts
-│   │   ├── utils/           # AppError, asyncHandler, urlValidator, socialEngineeringDetector, responseFormatter
-│   │   ├── app.ts           # Express app assembly
-│   │   └── server.ts        # HTTP server & graceful shutdown
-│   ├── tests/               # Vitest unit & Supertest API integration tests
+│   │   ├── routes/          # /api/health, /api/scans, /api/analyze/*
+│   │   ├── services/        # Gemini, Safe Browsing v5, VirusTotal v3, URLhaus, PhishTank,
+│   │   │                    # evidence, riskScoring, classification, confidence, explanation,
+│   │   │                    # recommendation, report & 5 domain analyzers
+│   │   ├── types/           # Unified report & API TypeScript contracts
+│   │   └── utils/           # AppError, asyncHandler, urlValidator, socialEngineeringDetector
+│   ├── tests/               # Vitest unit, Supertest route & Phase 3 risk engine test suites
 │   ├── .env.example
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── vitest.config.ts
+│   └── package.json
 ├── .gitignore
 └── README.md
-```
-
----
-
-## Installation
-
-### Prerequisites
-- **Node.js** 20+ (tested on Node v25.9.0)
-- **npm** 10+
-
-### 1. Install dependencies
-
-```bash
-# Install backend dependencies
-cd backend
-npm install
-
-# Install frontend dependencies
-cd ../frontend
-npm install
-```
-
-### 2. Configure environment variables
-
-Copy the example environment files and populate your backend keys in `backend/.env`:
-
-```bash
-# Backend
-cp backend/.env.example backend/.env
-
-# Frontend (optional; Vite proxies /api to http://127.0.0.1:5000 in dev)
-cp frontend/.env.example frontend/.env
 ```
 
 ---
@@ -139,69 +107,59 @@ GEMINI_API_KEY=
 GEMINI_MODEL=
 SAFE_BROWSING_API_KEY=
 VIRUSTOTAL_API_KEY=
+URLHAUS_API_KEY=
+PHISHTANK_API_KEY=
 ```
 
-#### Required & Optional API Keys
-- `GEMINI_API_KEY` (**Required for AI text & image analysis**): Google Gemini API key used strictly on the backend by `@google/genai`.
-- `GEMINI_MODEL` (*Optional*, defaults to `gemini-3.5-flash-lite`): Currently supported Gemini model identifier.
-- `SAFE_BROWSING_API_KEY` (**Required for URL threat-feed reputation**): Google Cloud API key with Safe Browsing API enabled for `v5/urls:search`.
-- `VIRUSTOTAL_API_KEY` (*Optional*): VirusTotal API v3 key for supplemental URL engine consensus checks. The platform operates cleanly without it.
-- Optional runtime overrides supported in `backend/src/config/env.ts`: `NODE_ENV`, `CORS_ORIGIN`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS`, `GEMINI_TIMEOUT_MS`, `EXTERNAL_API_TIMEOUT_MS`.
+- `GEMINI_API_KEY`: Required for Gemini text/image reasoning (`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`).
+- `SAFE_BROWSING_API_KEY`: Required for Google Safe Browsing API v5 URL lookups.
+- `VIRUSTOTAL_API_KEY`: Optional VirusTotal v3 API key.
+- `URLHAUS_API_KEY`: Optional abuse.ch URLhaus Auth-Key.
+- `PHISHTANK_API_KEY`: Optional PhishTank app key (falls back to public rate-limited check when omitted).
 
-> **Security Note:** Never commit actual API keys or expose `GEMINI_API_KEY`, `SAFE_BROWSING_API_KEY`, or `VIRUSTOTAL_API_KEY` in frontend code or `VITE_*` variables.
-
-### `frontend/.env.example`
-
-```env
-VITE_API_BASE_URL=http://localhost:5000
-```
+> **Security Note:** Never commit actual API keys or expose backend secrets via `VITE_*` variables.
 
 ---
 
 ## Development & Test Commands
 
 ### Backend (`backend/`)
-- `npm run dev` — Start Express server with `tsx watch` hot reload (default `http://localhost:5000`)
-- `npm test` — Run Vitest unit and Supertest API integration suites
-- `npm run typecheck` — Run TypeScript type checking (`tsc --noEmit`)
+- `npm run dev` — Start Express server with `tsx watch` (`http://localhost:5000`)
+- `npm test` — Run all Vitest unit, risk-engine, and Supertest HTTP integration suites
+- `npm run typecheck` — Run TypeScript checking (`tsc --noEmit`)
 - `npm run build` — Compile TypeScript into `backend/dist/`
 - `npm start` — Run compiled production server (`node dist/server.js`)
 
 ### Frontend (`frontend/`)
-- `npm run dev` — Start Vite dev server (default `http://127.0.0.1:5173`)
+- `npm run dev` — Start Vite dev server (`http://127.0.0.1:5173`)
 - `npm run typecheck` — Run TypeScript project checks (`tsc -b --noEmit`)
 - `npm run build` — Typecheck and bundle production assets into `frontend/dist/`
-- `npm run preview` — Preview production build locally
 
 ---
 
-## API Documentation (Phase 2)
+## API Documentation (Phase 3)
 
-Base URL: `http://localhost:5000/api`
+All `POST /api/analyze/*` endpoints (`message`, `url`, `email`, `image`, `combined`) return the unified Zod-validated Phase 3 JSON report:
 
-### `GET /api/health`
-Returns `{ "success": true, "message": "ScamShield AI API is running" }`.
-
-### `POST /api/analyze/message`
-Analyzes text messages (`{ "message": "...", "channel": "..." }`) for phishing, OTP theft, fake offers/jobs, social engineering, and embedded URLs.
-
-### `POST /api/analyze/url`
-Runs the 8-step URL pipeline (`{ "url": "https://...", "context": "...", "enableVirusTotal": true }`) combining validation, SSRF protection, deterministic structural inspection, Google Safe Browsing v5, optional VirusTotal v3, and Gemini explanation.
-
-### `POST /api/analyze/email`
-Analyzes structured emails (`sender`, `displayName`, `replyTo`, `subject`, `body`) or raw `.eml` strings (`rawEmail` parsed via `mailparser`). Reports `SPF/DKIM/DMARC` honestly as `unverified_from_pasted_content`.
-
-### `POST /api/analyze/image`
-Accepts `multipart/form-data` with field `image` (PNG, JPEG, or WEBP, max 10 MB), optional `context`, and `consent` flag. Validates MIME type and file magic bytes in memory and runs Gemini multimodal text extraction and scam pattern inspection without permanent storage.
-
-**Standard Error Format (`400`, `404`, `429`, `500`):**
 ```json
 {
-  "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request validation failed",
-    "details": [{ "field": "url", "message": "..." }]
-  }
+  "success": true,
+  "scanId": "SCN-...",
+  "mode": "url",
+  "language": "en",
+  "riskScore": 80,
+  "riskLevel": "CRITICAL",
+  "categories": ["Phishing", "Brand impersonation", "Malware distribution"],
+  "confidence": {
+    "level": "HIGH",
+    "explanation": "..."
+  },
+  "verificationStatus": "VERIFIED_THREAT",
+  "indicators": [],
+  "evidence": [],
+  "indicatorExplanations": [],
+  "explanation": "",
+  "recommendations": [],
+  "sourceStatuses": {}
 }
 ```
