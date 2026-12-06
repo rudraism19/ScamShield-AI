@@ -116,6 +116,36 @@ describe('Gemini Service', () => {
     }).analyzeText({ kind: 'message', untrustedContent: 'Test message payload here.' });
     expect(timedOut.provider.status).toBe('timeout');
     expect(timedOut.data).toBeNull();
+
+    const regionClient = {
+      models: {
+        generateContent: vi.fn(async () => {
+          throw Object.assign(new Error('User location is not supported for the API use.'), {
+            status: 400,
+          });
+        }),
+      },
+    };
+    const regionRestricted = await createGeminiService({
+      apiKey: '"test-key"',
+      client: regionClient,
+    }).analyzeText({ kind: 'message', untrustedContent: 'Test message payload here.' });
+    expect(regionRestricted.provider.status).toBe('unavailable');
+    expect(regionRestricted.provider.message).toContain('HTTP 400');
+
+    const badStatusClient = {
+      models: {
+        generateContent: vi.fn(async () => {
+          throw Object.assign(new Error('Model not found'), { status: 404 });
+        }),
+      },
+    };
+    const missingModel = await createGeminiService({
+      apiKey: 'test-key',
+      client: badStatusClient,
+    }).analyzeText({ kind: 'message', untrustedContent: 'Test message payload here.' });
+    expect(missingModel.provider.status).toBe('unavailable');
+    expect(missingModel.provider.message).toContain('HTTP 404');
   });
 });
 

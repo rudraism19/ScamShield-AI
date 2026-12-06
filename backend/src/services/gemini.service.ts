@@ -167,17 +167,19 @@ interface GeminiServiceDeps {
 }
 
 function classifyGeminiError(err: unknown, model: string): GeminiProviderSummary {
-  const errName = err instanceof Error ? err.name : '';
+  const errName = err instanceof Error ? err.name : 'Error';
   const errMessage = err instanceof Error ? err.message : String(err);
+  const lowerMsg = errMessage.toLowerCase();
   const statusCode =
     typeof err === 'object' && err !== null && 'status' in err
       ? Number((err as { status?: unknown }).status)
       : undefined;
+  const hasHttpStatus = typeof statusCode === 'number' && Number.isFinite(statusCode);
 
   if (
     errName === 'AbortError' ||
-    errMessage.toLowerCase().includes('timed out') ||
-    errMessage.toLowerCase().includes('aborted')
+    lowerMsg.includes('timed out') ||
+    lowerMsg.includes('aborted')
   ) {
     return {
       status: 'timeout',
@@ -189,8 +191,8 @@ function classifyGeminiError(err: unknown, model: string): GeminiProviderSummary
   if (
     statusCode === 429 ||
     errMessage.includes('429') ||
-    errMessage.toLowerCase().includes('rate limit') ||
-    errMessage.toLowerCase().includes('resource_exhausted')
+    lowerMsg.includes('rate limit') ||
+    lowerMsg.includes('resource_exhausted')
   ) {
     return {
       status: 'rate_limited',
@@ -199,28 +201,63 @@ function classifyGeminiError(err: unknown, model: string): GeminiProviderSummary
     };
   }
 
-  if (
-    statusCode === 401 ||
-    statusCode === 403 ||
-    errMessage.toLowerCase().includes('api key') ||
-    errMessage.toLowerCase().includes('permission')
-  ) {
+  if (lowerMsg.includes('location is not supported') || lowerMsg.includes('failed_precondition')) {
+    console.error('Gemini API region restriction:', { model, statusCode: statusCode ?? 400 });
     return {
       status: 'unavailable',
       model,
-      message: 'Gemini API authentication failed or key is invalid.',
+      message: `Gemini API rejected request due to hosting region support (${hasHttpStatus ? `HTTP ${statusCode}` : 'region restriction'}).`,
     };
   }
 
+  if (
+    statusCode === 401 ||
+    statusCode === 403 ||
+    lowerMsg.includes('api key') ||
+    lowerMsg.includes('api_key_invalid') ||
+    lowerMsg.includes('unauthenticated') ||
+    lowerMsg.includes('permission')
+  ) {
+    console.error('Gemini API auth error:', { model, statusCode: statusCode ?? 'auth' });
+    return {
+      status: 'unavailable',
+      model,
+      message: `Gemini API authentication failed or key is invalid${hasHttpStatus ? ` (HTTP ${statusCode})` : ''}.`,
+    };
+  }
+
+  if (statusCode === 404 || lowerMsg.includes('is not found')) {
+    console.error('Gemini model unavailable:', { model, statusCode: statusCode ?? 404 });
+    return {
+      status: 'unavailable',
+      model,
+      message: `Configured Gemini model (${model}) is unavailable (HTTP ${hasHttpStatus ? statusCode : 404}).`,
+    };
+  }
+
+  if (hasHttpStatus && statusCode >= 500) {
+    console.error('Gemini upstream server error:', { model, statusCode });
+    return {
+      status: 'unavailable',
+      model,
+      message: `Gemini API upstream service temporarily unavailable (HTTP ${statusCode}).`,
+    };
+  }
+
+  const safeTag = hasHttpStatus ? `HTTP ${statusCode}` : errName || 'UnexpectedError';
+  console.error('Gemini invocation failure:', { model, safeTag });
   return {
     status: 'error',
     model,
-    message: 'Gemini analysis service returned an unexpected failure.',
+    message: `Gemini analysis service returned an unexpected failure (${safeTag}).`,
   };
 }
 
 export function createGeminiService(deps: GeminiServiceDeps = {}) {
-  const apiKey = (deps.apiKey ?? env.GEMINI_API_KEY).trim();
+  const apiKey = (deps.apiKey ?? env.GEMINI_API_KEY)
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
   const model = (deps.model ?? env.GEMINI_MODEL).trim() || 'gemini-3.5-flash-lite';
   const timeoutMs = deps.timeoutMs ?? env.GEMINI_TIMEOUT_MS;
 
