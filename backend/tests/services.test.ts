@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGeminiService } from '../src/services/gemini.service.js';
-import { createSafeBrowsingService } from '../src/services/safeBrowsing.service.js';
+import {
+  createSafeBrowsingService,
+  decodeSafeBrowsingV5Protobuf,
+} from '../src/services/safeBrowsing.service.js';
 import {
   createVirusTotalService,
   encodeVirusTotalUrlId,
@@ -144,6 +147,44 @@ describe('Google Safe Browsing v5 Service', () => {
 
     expect(result.status).toBe('matched');
     expect(result.threats).toContain('SOCIAL_ENGINEERING');
+  });
+
+  it('decodes real Safe Browsing v5 application/x-protobuf binary payloads accurately', async () => {
+    const phishingHex =
+      '0a310a2c746573747361666562726f7773696e672e61707073706f742e636f6d2f732f7068697368696e672e68746d6c120102120308ac02';
+    const malwareHex =
+      '0a310a2b746573747361666562726f7773696e672e61707073706f742e636f6d2f732f6d616c776172652e68746d6c12020104120308ac02';
+    const unwantedHex =
+      '0a310a2c746573747361666562726f7773696e672e61707073706f742e636f6d2f732f756e77616e7465642e68746d6c120103120308ac02';
+    const cleanHex = '120308ac02';
+
+    const phishingDecoded = decodeSafeBrowsingV5Protobuf(Buffer.from(phishingHex, 'hex'));
+    expect(phishingDecoded.threats[0]?.threatTypes).toEqual(['SOCIAL_ENGINEERING']);
+    expect(phishingDecoded.cacheDuration).toBe('300s');
+
+    const malwareDecoded = decodeSafeBrowsingV5Protobuf(Buffer.from(malwareHex, 'hex'));
+    expect(malwareDecoded.threats[0]?.threatTypes).toEqual([
+      'MALWARE',
+      'POTENTIALLY_HARMFUL_APPLICATION',
+    ]);
+
+    const unwantedDecoded = decodeSafeBrowsingV5Protobuf(Buffer.from(unwantedHex, 'hex'));
+    expect(unwantedDecoded.threats[0]?.threatTypes).toEqual(['UNWANTED_SOFTWARE']);
+
+    const fetchProtoFn = vi.fn(async () => {
+      return new Response(Buffer.from(cleanHex, 'hex'), {
+        status: 200,
+        headers: { 'Content-Type': 'application/x-protobuf' },
+      });
+    }) as unknown as typeof fetch;
+
+    const sb = createSafeBrowsingService({ apiKey: 'sb-key', fetchFn: fetchProtoFn });
+    const cleanRes = await sb.checkUrl({
+      normalizedUrl: 'https://docs.github.com/en/authentication',
+      isPublicRoutable: true,
+    });
+    expect(cleanRes.status).toBe('no_match');
+    expect(cleanRes.cacheDuration).toBe('300s');
   });
 
   it('skips private/internal hosts to prevent SSRF and never declares failed API lookups safe', async () => {

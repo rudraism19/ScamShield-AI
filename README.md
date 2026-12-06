@@ -143,7 +143,7 @@ VIRUSTOTAL_API_KEY=
 
 #### Required & Optional API Keys
 - `GEMINI_API_KEY` (**Required for AI text & image analysis**): Google Gemini API key used strictly on the backend by `@google/genai`.
-- `GEMINI_MODEL` (*Optional*, defaults to `gemini-2.5-flash`): Currently supported Gemini model identifier.
+- `GEMINI_MODEL` (*Optional*, defaults to `gemini-3.5-flash-lite`): Currently supported Gemini model identifier.
 - `SAFE_BROWSING_API_KEY` (**Required for URL threat-feed reputation**): Google Cloud API key with Safe Browsing API enabled for `v5/urls:search`.
 - `VIRUSTOTAL_API_KEY` (*Optional*): VirusTotal API v3 key for supplemental URL engine consensus checks. The platform operates cleanly without it.
 - Optional runtime overrides supported in `backend/src/config/env.ts`: `NODE_ENV`, `CORS_ORIGIN`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS`, `GEMINI_TIMEOUT_MS`, `EXTERNAL_API_TIMEOUT_MS`.

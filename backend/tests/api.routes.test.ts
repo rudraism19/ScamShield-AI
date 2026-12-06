@@ -1,5 +1,12 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.GEMINI_API_KEY = '';
+  process.env.SAFE_BROWSING_API_KEY = '';
+  process.env.VIRUSTOTAL_API_KEY = '';
+});
+
 import { createApp } from '../src/app.js';
 
 const app = createApp();

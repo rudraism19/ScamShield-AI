@@ -220,7 +220,7 @@ function classifyGeminiError(err: unknown, model: string): GeminiProviderSummary
 
 export function createGeminiService(deps: GeminiServiceDeps = {}) {
   const apiKey = (deps.apiKey ?? env.GEMINI_API_KEY).trim();
-  const model = (deps.model ?? env.GEMINI_MODEL).trim() || 'gemini-2.5-flash';
+  const model = (deps.model ?? env.GEMINI_MODEL).trim() || 'gemini-3.5-flash-lite';
   const timeoutMs = deps.timeoutMs ?? env.GEMINI_TIMEOUT_MS;
 
   function getClient(): GeminiClientLike | null {
