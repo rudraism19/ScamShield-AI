@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import type { ReputationSourceResult } from '../types/analysis.types.js';
+import { setBoundedCache } from '../utils/boundedCache.js';
 
 const URLHAUS_API_URL = 'https://urlhaus-api.abuse.ch/v1/url/';
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -61,6 +62,7 @@ export function createUrlHausService(deps: UrlHausDeps = {}) {
     try {
       const response = await fetchImpl(URLHAUS_API_URL, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'Auth-Key': apiKey,
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -123,7 +125,7 @@ export function createUrlHausService(deps: UrlHausDeps = {}) {
         };
       }
 
-      cache.set(params.normalizedUrl, { result, expiresAt: now + CACHE_TTL_MS });
+      setBoundedCache(cache, params.normalizedUrl, { result, expiresAt: now + CACHE_TTL_MS });
       return result;
     } catch (error) {
       const isTimeout = error instanceof Error && error.name === 'AbortError';

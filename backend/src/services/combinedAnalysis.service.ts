@@ -30,6 +30,7 @@ import {
 import { checkUrlWithPhishTank } from './phishTank.service.js';
 import { buildUnifiedRiskReport } from './report.service.js';
 import { checkUrlWithSafeBrowsing } from './safeBrowsing.service.js';
+import { validateUploadedScreenshot } from './screenshotAnalysis.service.js';
 import { checkUrlWithUrlHaus } from './urlHaus.service.js';
 import { checkUrlWithVirusTotal } from './virusTotal.service.js';
 
@@ -320,7 +321,8 @@ export async function analyzeCombined(
   let extractedText: string | undefined;
 
   if (hasImage && input.file) {
-    previewParts.push(`Image: ${input.file.originalname}`);
+    const validatedImage = validateUploadedScreenshot(input.file);
+    previewParts.push(`Image: ${validatedImage.safeFilename}`);
     if (input.consent === false) {
       geminiRes = {
         data: null,
@@ -332,15 +334,9 @@ export async function analyzeCombined(
       };
       extractedText = '';
     } else {
-      const normalizedMime = (
-        input.file.mimetype.toLowerCase() === 'image/jpg'
-          ? 'image/jpeg'
-          : input.file.mimetype.toLowerCase()
-      ) as 'image/png' | 'image/jpeg' | 'image/webp';
-
       geminiRes = await analyzeImage({
-        buffer: input.file.buffer,
-        mimeType: normalizedMime,
+        buffer: validatedImage.file.buffer,
+        mimeType: validatedImage.normalizedMime,
         context: [input.context, ...untrustedChunks].filter(Boolean).join('\n\n'),
         language,
       });

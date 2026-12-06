@@ -80,13 +80,20 @@ function isPrivateOrReservedIpv6(ip: string): boolean {
   return (
     normalized === '::1' ||
     normalized === '::' ||
+    normalized.startsWith('0:0:0:0:0:0:0:1') ||
+    normalized.startsWith('0:0:0:0:0:ffff:') ||
     normalized.startsWith('fe80:') ||
     normalized.startsWith('fc') ||
     normalized.startsWith('fd') ||
     normalized.startsWith('::ffff:127.') ||
+    normalized.startsWith('::ffff:7f') ||
     normalized.startsWith('::ffff:10.') ||
+    normalized.startsWith('::ffff:0a') ||
     normalized.startsWith('::ffff:192.168.') ||
-    normalized.startsWith('::ffff:169.254.')
+    normalized.startsWith('::ffff:c0a8:') ||
+    normalized.startsWith('::ffff:169.254.') ||
+    normalized.startsWith('::ffff:a9fe:') ||
+    normalized.startsWith('::ffff:ac1')
   );
 }
 
@@ -95,6 +102,9 @@ export function isPrivateOrInternalHostname(hostname: string): boolean {
 
   if (
     cleanHost === 'localhost' ||
+    cleanHost === 'metadata.google.internal' ||
+    cleanHost === 'metadata.goog' ||
+    cleanHost === 'instance-data' ||
     cleanHost.endsWith('.localhost') ||
     cleanHost.endsWith('.local') ||
     cleanHost.endsWith('.internal') ||
@@ -124,6 +134,12 @@ export function parseAndValidateUrl(rawUrl: string): ParsedValidatedUrl {
   if (!trimmed) {
     throw new AppError('URL is required', 400, 'VALIDATION_ERROR', [
       { field: 'url', message: 'URL cannot be empty' },
+    ]);
+  }
+
+  if (/[\u0000-\u001F\u007F\s]/.test(trimmed)) {
+    throw new AppError('Invalid URL characters', 400, 'VALIDATION_ERROR', [
+      { field: 'url', message: 'URL must not contain control characters or whitespace' },
     ]);
   }
 

@@ -5,9 +5,9 @@ import { AppError } from '../utils/AppError.js';
 
 type ValidationTarget = 'body' | 'query' | 'params';
 
-function formatZodIssues(issues: { path: (string | number)[]; message: string }[]): ValidationIssue[] {
+function formatZodIssues(issues: { path: readonly PropertyKey[]; message: string }[]): ValidationIssue[] {
   return issues.map((issue) => ({
-    field: issue.path.length > 0 ? issue.path.join('.') : 'root',
+    field: issue.path.length > 0 ? issue.path.map(String).join('.') : 'root',
     message: issue.message,
   }));
 }

@@ -43,7 +43,7 @@ const screenshotScanSchema = z.object({
   mode: z.literal('screenshot'),
   fileName: z.string().trim().min(1, 'Screenshot file name is required').max(255),
   mimeType: z.enum(['image/png', 'image/jpeg', 'image/jpg', 'image/webp'], {
-    errorMap: () => ({ message: 'Supported screenshot formats: PNG, JPG, JPEG, WEBP' }),
+    error: 'Supported screenshot formats: PNG, JPG, JPEG, WEBP',
   }),
   fileSizeBytes: z
     .number()

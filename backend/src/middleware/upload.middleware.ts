@@ -17,6 +17,8 @@ const uploader = multer({
   limits: {
     fileSize: MAX_IMAGE_BYTES,
     files: 1,
+    fields: 10,
+    fieldSize: 200 * 1024,
   },
   fileFilter: (_req, file, cb) => {
     const normalizedMime = file.mimetype.toLowerCase() === 'image/jpg'
@@ -69,6 +71,15 @@ export function uploadScreenshotMiddleware(
         next(
           new AppError('Uploaded screenshot exceeds 10 MB maximum size.', 400, 'VALIDATION_ERROR', [
             { field: 'image', message: 'Image size cannot exceed 10 MB.' },
+          ])
+        );
+        return;
+      }
+
+      if (err.code === 'LIMIT_FIELD_VALUE' || err.code === 'LIMIT_FIELD_COUNT' || err.code === 'LIMIT_FILE_COUNT') {
+        next(
+          new AppError('Multipart upload exceeded allowed field or file limits.', 400, 'VALIDATION_ERROR', [
+            { field: 'image', message: 'Reduce text field sizes or attach only one image.' },
           ])
         );
         return;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import type { VirusTotalResult } from '../types/analysis.types.js';
+import { setBoundedCache } from '../utils/boundedCache.js';
 
 const VIRUSTOTAL_API_BASE = 'https://www.virustotal.com/api/v3';
 const REPORT_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -71,6 +72,7 @@ export function createVirusTotalService(deps: VirusTotalDeps = {}) {
     try {
       const response = await fetchImpl(`${VIRUSTOTAL_API_BASE}/urls`, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'x-apikey': apiKey,
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -96,7 +98,7 @@ export function createVirusTotalService(deps: VirusTotalDeps = {}) {
         };
       }
 
-      recentSubmissions.set(urlId, now);
+      setBoundedCache(recentSubmissions, urlId, now);
       return {
         status: 'pending',
         urlId,
@@ -148,6 +150,7 @@ export function createVirusTotalService(deps: VirusTotalDeps = {}) {
     try {
       const response = await fetchImpl(`${VIRUSTOTAL_API_BASE}/urls/${urlId}`, {
         method: 'GET',
+        redirect: 'error',
         headers: {
           'x-apikey': apiKey,
           Accept: 'application/json',
@@ -211,7 +214,7 @@ export function createVirusTotalService(deps: VirusTotalDeps = {}) {
         message: `VirusTotal vendors: ${attrs.last_analysis_stats.malicious} malicious, ${attrs.last_analysis_stats.suspicious} suspicious, ${attrs.last_analysis_stats.harmless} harmless.`,
       };
 
-      reportCache.set(urlId, {
+      setBoundedCache(reportCache, urlId, {
         result,
         expiresAt: now + REPORT_CACHE_TTL_MS,
       });

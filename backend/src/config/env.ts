@@ -11,6 +11,7 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(120),
+  ANALYZE_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(45),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z
     .string()
@@ -35,5 +36,5 @@ if (!parsedEnv.success) {
 export const env = parsedEnv.data;
 
 export const allowedCorsOrigins = env.CORS_ORIGIN.split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);

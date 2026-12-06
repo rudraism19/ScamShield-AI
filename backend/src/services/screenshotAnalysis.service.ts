@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type {
   ExplanationLanguage,
   UnifiedRiskReport,
@@ -45,25 +46,17 @@ function hasValidMagicBytes(buffer: Buffer, mimeType: SupportedScreenshotMime): 
   return false;
 }
 
-export interface ScreenshotAnalysisInput {
-  file?: Express.Multer.File;
-  context?: string;
-  consent?: boolean;
-  language?: ExplanationLanguage;
+export function sanitizeScreenshotFilename(rawName: string): string {
+  const base = path.basename(rawName || 'screenshot.png');
+  const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+  return cleaned || 'screenshot.png';
 }
 
-export interface ScreenshotAnalysisDeps {
-  analyzeImage?: typeof analyzeImageWithGemini;
-}
-
-export async function analyzeScreenshot(
-  input: ScreenshotAnalysisInput,
-  deps: ScreenshotAnalysisDeps = {}
-): Promise<UnifiedRiskReport> {
-  const analyzeImage = deps.analyzeImage ?? analyzeImageWithGemini;
-  const file = input.file;
-  const language = input.language ?? 'en';
-
+export function validateUploadedScreenshot(file?: Express.Multer.File): {
+  file: Express.Multer.File;
+  normalizedMime: SupportedScreenshotMime;
+  safeFilename: string;
+} {
   if (!file) {
     throw new AppError('Screenshot image file is required.', 400, 'VALIDATION_ERROR', [
       { field: 'image', message: 'Please upload a PNG, JPEG, or WEBP image.' },
@@ -101,11 +94,37 @@ export async function analyzeScreenshot(
     );
   }
 
+  return {
+    file,
+    normalizedMime,
+    safeFilename: sanitizeScreenshotFilename(file.originalname),
+  };
+}
+
+export interface ScreenshotAnalysisInput {
+  file?: Express.Multer.File;
+  context?: string;
+  consent?: boolean;
+  language?: ExplanationLanguage;
+}
+
+export interface ScreenshotAnalysisDeps {
+  analyzeImage?: typeof analyzeImageWithGemini;
+}
+
+export async function analyzeScreenshot(
+  input: ScreenshotAnalysisInput,
+  deps: ScreenshotAnalysisDeps = {}
+): Promise<UnifiedRiskReport> {
+  const analyzeImage = deps.analyzeImage ?? analyzeImageWithGemini;
+  const language = input.language ?? 'en';
+  const { file, normalizedMime, safeFilename } = validateUploadedScreenshot(input.file);
+
   const deterministicEvidence: DeterministicEvidenceInput[] = [
     {
       id: 'img-filename',
       label: 'Uploaded Artifact (In-Memory Only)',
-      value: `${file.originalname} (${normalizedMime}, ${Math.max(1, Math.round(file.size / 1024))} KB)`,
+      value: `${safeFilename} (${normalizedMime}, ${Math.max(1, Math.round(file.size / 1024))} KB)`,
     },
   ];
 
@@ -117,7 +136,7 @@ export async function analyzeScreenshot(
     });
   }
 
-  const targetPreview = `${file.originalname} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
+  const targetPreview = `${safeFilename} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
 
   if (input.consent === false) {
     const aggregated = aggregateEvidence({

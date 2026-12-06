@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import type { SafeBrowsingResult } from '../types/analysis.types.js';
+import { setBoundedCache } from '../utils/boundedCache.js';
 
 const SAFE_BROWSING_V5_URL = 'https://safebrowsing.googleapis.com/v5/urls:search';
 
@@ -211,6 +212,7 @@ export function createSafeBrowsingService(deps: SafeBrowsingDeps = {}) {
     try {
       const response = await fetchImpl(endpoint, {
         method: 'GET',
+        redirect: 'error',
         signal: controller.signal,
       });
 
@@ -268,7 +270,7 @@ export function createSafeBrowsingService(deps: SafeBrowsingDeps = {}) {
               message: 'No matches found in Google Safe Browsing v5 threat lists.',
             };
 
-      cache.set(params.normalizedUrl, {
+      setBoundedCache(cache, params.normalizedUrl, {
         result,
         expiresAt: now + parseCacheDurationMs(parsedData.cacheDuration),
       });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import type { ReputationSourceResult } from '../types/analysis.types.js';
+import { setBoundedCache } from '../utils/boundedCache.js';
 
 const PHISHTANK_API_URL = 'https://checkurl.phishtank.com/checkurl/';
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -65,6 +66,7 @@ export function createPhishTankService(deps: PhishTankDeps = {}) {
 
       const response = await fetchImpl(PHISHTANK_API_URL, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           'User-Agent': 'phishtank/scamshield-ai',
@@ -119,7 +121,7 @@ export function createPhishTankService(deps: PhishTankDeps = {}) {
         };
       }
 
-      cache.set(params.normalizedUrl, { result, expiresAt: now + CACHE_TTL_MS });
+      setBoundedCache(cache, params.normalizedUrl, { result, expiresAt: now + CACHE_TTL_MS });
       return result;
     } catch (error) {
       const isTimeout = error instanceof Error && error.name === 'AbortError';
