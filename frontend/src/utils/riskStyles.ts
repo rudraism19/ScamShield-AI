@@ -1,4 +1,9 @@
-import type { IndicatorSeverity, RiskCategory, ScanStatus } from '@/types/scan.types';
+import type {
+  AnalysisVerdict,
+  IndicatorSeverity,
+  RiskCategory,
+  ScanStatus,
+} from '@/types/scan.types';
 
 export interface RiskVisualStyle {
   badgeClass: string;
@@ -44,7 +49,34 @@ export const RISK_CATEGORY_STYLES: Record<RiskCategory, RiskVisualStyle> = {
   },
 };
 
-export const SEVERITY_STYLES: Record<IndicatorSeverity, string> = {
+export const VERDICT_STYLES: Record<
+  AnalysisVerdict,
+  { badgeClass: string; textClass: string; borderClass: string }
+> = {
+  likely_scam: {
+    badgeClass: 'bg-red-600/20 text-red-200 border-red-500/50',
+    textClass: 'text-red-400',
+    borderClass: 'border-red-500/45',
+  },
+  suspicious: {
+    badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
+    textClass: 'text-orange-400',
+    borderClass: 'border-orange-500/35',
+  },
+  no_threats_detected: {
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    textClass: 'text-emerald-400',
+    borderClass: 'border-emerald-500/30',
+  },
+  inconclusive: {
+    badgeClass: 'bg-cyan-500/15 text-cyan-200 border-cyan-500/35',
+    textClass: 'text-cyan-300',
+    borderClass: 'border-cyan-500/30',
+  },
+};
+
+export const SEVERITY_STYLES: Record<IndicatorSeverity | 'info', string> = {
+  info: 'bg-slate-700/40 text-slate-300 border-slate-600/40',
   low: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
   medium: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
   high: 'bg-red-500/15 text-red-300 border-red-500/35',

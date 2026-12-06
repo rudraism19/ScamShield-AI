@@ -56,6 +56,7 @@ export function ScreenshotScannerForm({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [context, setContext] = useState('');
+  const [consentGranted, setConsentGranted] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -83,7 +84,7 @@ export function ScreenshotScannerForm({
     const nextPreview = URL.createObjectURL(file);
     setSelectedFile(file);
     setPreviewUrl(nextPreview);
-    setErrors({});
+    setErrors((prev) => ({ ...prev, file: '' }));
   }
 
   function clearFile() {
@@ -103,6 +104,8 @@ export function ScreenshotScannerForm({
       const sampleFile = await createSamplePngFile();
       applyFile(sampleFile);
       setContext('Urgent payroll login SMS popup asking to verify within 2 hours');
+      setConsentGranted(true);
+      setErrors({});
     } catch {
       setErrors({ file: 'Could not generate sample screenshot preview.' });
     }
@@ -119,6 +122,11 @@ export function ScreenshotScannerForm({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const fieldErrors = validateScreenshotFile(selectedFile);
+    if (!consentGranted) {
+      fieldErrors.consent =
+        'Please confirm consent before transmitting this screenshot for AI inspection.';
+    }
+
     if (Object.keys(fieldErrors).length > 0 || !selectedFile) {
       setErrors(fieldErrors);
       return;
@@ -127,11 +135,9 @@ export function ScreenshotScannerForm({
     setErrors({});
     await onSubmit({
       mode: 'screenshot',
-      fileName: selectedFile.name,
-      mimeType: selectedFile.type,
-      fileSizeBytes: selectedFile.size,
-      previewUrl,
+      file: selectedFile,
       context: context.trim() || undefined,
+      consent: true,
     });
   }
 
@@ -139,7 +145,7 @@ export function ScreenshotScannerForm({
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-400">
-          Upload a screenshot of a suspicious popup, DM, QR flyer, or invoice (PNG, JPG, WEBP up to 10 MB).
+          Upload a screenshot of a suspicious popup, DM, QR flyer, or invoice (PNG, JPEG, WEBP up to 10 MB).
         </span>
         <Button
           type="button"
@@ -197,10 +203,10 @@ export function ScreenshotScannerForm({
               <UploadCloud className="h-6 w-6" />
             </div>
             <p className="text-sm font-medium text-slate-200">
-              Drag & drop a screenshot here, or <span className="text-cyan-400 underline">browse files</span>
+              Drag &amp; drop a screenshot here, or <span className="text-cyan-400 underline">browse files</span>
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              PNG, JPG, JPEG, or WEBP • Maximum 10 MB
+              PNG, JPEG, or WEBP • Maximum 10 MB • Processed in memory only
             </p>
           </div>
         ) : (
@@ -251,6 +257,37 @@ export function ScreenshotScannerForm({
           maxLength={500}
           disabled={isSubmitting}
         />
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          className={cn(
+            'flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs text-slate-300 cursor-pointer',
+            errors.consent
+              ? 'border-red-500/70 bg-red-500/5'
+              : 'border-slate-800/80 bg-navy-950/60'
+          )}
+        >
+          <input
+            type="checkbox"
+            checked={consentGranted}
+            onChange={(e) => {
+              setConsentGranted(e.target.checked);
+              if (errors.consent) setErrors((prev) => ({ ...prev, consent: '' }));
+            }}
+            disabled={isSubmitting}
+            className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-navy-900 accent-cyan-500"
+          />
+          <span>
+            I consent to transmitting this image in-memory to the backend Gemini Vision inspection
+            service. Screenshots are never stored permanently or uploaded to VirusTotal.
+          </span>
+        </label>
+        {errors.consent && (
+          <p role="alert" className="text-xs font-medium text-red-400">
+            {errors.consent}
+          </p>
+        )}
       </div>
 
       <div className="flex justify-end pt-1">

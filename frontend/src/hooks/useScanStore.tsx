@@ -3,24 +3,36 @@ import {
   computeDashboardSummary,
   DEMO_SCAN_RESULTS,
 } from '@/services/mockScanService';
-import type { DashboardSummary, ScanResult } from '@/types/scan.types';
+import type { DashboardSummary, LiveAnalysisReport, ScanResult } from '@/types/scan.types';
 
 interface ScanStoreContextValue {
   scans: ScanResult[];
   summary: DashboardSummary;
   latestScan: ScanResult;
-  addScanResult: (scan: ScanResult) => void;
+  liveReports: LiveAnalysisReport[];
+  latestLiveReport: LiveAnalysisReport | null;
+  addLiveReport: (report: LiveAnalysisReport) => void;
+  getLiveReportById: (analysisId: string) => LiveAnalysisReport | undefined;
   getScanById: (id: string) => ScanResult | undefined;
 }
 
 const ScanStoreContext = createContext<ScanStoreContextValue | null>(null);
 
 export function ScanStoreProvider({ children }: { children: ReactNode }) {
-  const [scans, setScans] = useState<ScanResult[]>(DEMO_SCAN_RESULTS);
+  // Phase 1 mock dashboard statistics and history archive (preserved until Phase 4 database)
+  const [scans] = useState<ScanResult[]>(DEMO_SCAN_RESULTS);
 
-  const addScanResult = useCallback((scan: ScanResult) => {
-    setScans((prev) => [scan, ...prev]);
+  // Phase 2 live analysis results from real backend endpoints during this session
+  const [liveReports, setLiveReports] = useState<LiveAnalysisReport[]>([]);
+
+  const addLiveReport = useCallback((report: LiveAnalysisReport) => {
+    setLiveReports((prev) => [report, ...prev]);
   }, []);
+
+  const getLiveReportById = useCallback(
+    (analysisId: string) => liveReports.find((r) => r.analysisId === analysisId),
+    [liveReports]
+  );
 
   const getScanById = useCallback(
     (id: string) => scans.find((scan) => scan.id === id),
@@ -29,16 +41,29 @@ export function ScanStoreProvider({ children }: { children: ReactNode }) {
 
   const summary = useMemo(() => computeDashboardSummary(scans), [scans]);
   const latestScan = scans[0] ?? DEMO_SCAN_RESULTS[0];
+  const latestLiveReport = liveReports[0] ?? null;
 
   const value = useMemo(
     () => ({
       scans,
       summary,
       latestScan,
-      addScanResult,
+      liveReports,
+      latestLiveReport,
+      addLiveReport,
+      getLiveReportById,
       getScanById,
     }),
-    [scans, summary, latestScan, addScanResult, getScanById]
+    [
+      scans,
+      summary,
+      latestScan,
+      liveReports,
+      latestLiveReport,
+      addLiveReport,
+      getLiveReportById,
+      getScanById,
+    ]
   );
 
   return <ScanStoreContext.Provider value={value}>{children}</ScanStoreContext.Provider>;

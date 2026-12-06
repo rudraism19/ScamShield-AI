@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Loader2, MessageSquareWarning, RotateCcw, Sparkles } from 'lucide-react';
+import { Briefcase, Loader2, MessageSquareWarning, RotateCcw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,6 +14,8 @@ interface MessageScannerFormProps {
 
 const SAMPLE_THREAT_MESSAGE =
   'URGENT: Your bank account has been temporarily locked due to suspicious activity. Verify your PIN & OTP immediately at http://secure-bank-auth.top/unlock within 2 hours.';
+const SAMPLE_JOB_SCAM_MESSAGE =
+  'Congratulations! You are selected for a remote data entry clerk role paying $450 per day with no experience required. Message our HR manager on Telegram and pay a $95 refundable equipment fee to activate onboarding.';
 const SAMPLE_SAFE_MESSAGE =
   'Hi Alex, reminder that our weekly engineering sync moved to 3:00 PM in Room 4B. See you there!';
 
@@ -42,7 +44,7 @@ export function MessageScannerForm({ isSubmitting, onSubmit }: MessageScannerFor
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-400">
-          Paste SMS, WhatsApp, Telegram, or social direct messages for threat signal screening.
+          Paste SMS, WhatsApp, Telegram, job offers, or direct messages for live AI &amp; signal inspection.
         </span>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -57,7 +59,21 @@ export function MessageScannerForm({ isSubmitting, onSubmit }: MessageScannerFor
             }}
           >
             <Sparkles className="h-3.5 w-3.5 text-orange-400" />
-            Load Threat Sample
+            Load Phishing Sample
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isSubmitting}
+            onClick={() => {
+              setChannel('WhatsApp / Recruiter DM');
+              setContent(SAMPLE_JOB_SCAM_MESSAGE);
+              setErrors({});
+            }}
+          >
+            <Briefcase className="h-3.5 w-3.5 text-cyan-400" />
+            Load Fake Job Sample
           </Button>
           <Button
             type="button"

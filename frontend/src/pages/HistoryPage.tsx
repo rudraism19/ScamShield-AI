@@ -27,10 +27,10 @@ import { useScanStore } from '@/hooks/useScanStore';
 import type { RiskCategory, ScanMode } from '@/types/scan.types';
 import { cn } from '@/utils/cn';
 import { formatShortDate } from '@/utils/formatters';
-import { RISK_CATEGORY_STYLES, STATUS_STYLES } from '@/utils/riskStyles';
+import { RISK_CATEGORY_STYLES, STATUS_STYLES, VERDICT_STYLES } from '@/utils/riskStyles';
 
 export function HistoryPage() {
-  const { scans } = useScanStore();
+  const { scans, liveReports } = useScanStore();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
@@ -55,7 +55,53 @@ export function HistoryPage() {
 
   return (
     <div className="space-y-6">
-      <DemoDataBanner context="Scan History displays Phase 1 mock inspection records plus any demonstration scans submitted during your current browser session." />
+      <DemoDataBanner context="Scan History displays Phase 1 mock inspection records until Phase 4 database persistence is connected. Live Phase 2 scans run in this session appear below." />
+
+      {liveReports.length > 0 && (
+        <Card className="border-blue-500/30">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Current Session Live Analyses (Phase 2)</CardTitle>
+            <CardDescription>
+              Temporary in-memory results from real backend endpoints during this browser session
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y divide-slate-800/70">
+            {liveReports.map((report) => (
+              <Link
+                key={report.analysisId}
+                to={`/results/${report.analysisId}`}
+                className="flex flex-col gap-2 py-3 px-2 -mx-2 rounded-lg transition-colors hover:bg-navy-800/45 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-cyan-300">
+                      {report.analysisId}
+                    </span>
+                    <ScanTypeBadge mode={report.mode} />
+                    <span className="text-xs text-slate-400">
+                      {formatShortDate(report.analyzedAt)}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs sm:text-sm text-slate-200">
+                    {report.targetPreview}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+                      VERDICT_STYLES[report.verdict].badgeClass
+                    )}
+                  >
+                    {report.verdictLabel}
+                  </span>
+                  <ArrowUpRight className="h-4 w-4 text-slate-400" />
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="pb-4">

@@ -17,29 +17,43 @@ interface RequestOptions extends RequestInit {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { timeoutMs = 6000, headers, ...rest } = options;
+  const { timeoutMs = 25000, headers, body, ...rest } = options;
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
 
   const url = `${API_BASE_URL}${path}`;
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   try {
     const response = await fetch(url, {
       ...rest,
+      body,
       signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...headers,
-      },
+      headers: isFormData
+        ? headers
+        : {
+            'Content-Type': 'application/json',
+            ...headers,
+          },
     });
 
     const data = (await response.json().catch(() => null)) as
-      | (T & { success?: boolean; error?: { code?: string; message?: string } })
+      | (T & {
+          success?: boolean;
+          error?: {
+            code?: string;
+            message?: string;
+            details?: Array<{ field: string; message: string }>;
+          };
+        })
       | null;
 
     if (!response.ok) {
+      const detailMessage = data?.error?.details?.[0]?.message;
       const errorMessage =
-        data?.error?.message ?? `Request failed with status ${response.status}`;
+        detailMessage ||
+        data?.error?.message ||
+        `Request failed with status ${response.status}`;
       const errorCode = data?.error?.code ?? 'HTTP_ERROR';
       throw new ApiClientError(errorMessage, response.status, errorCode);
     }
@@ -54,9 +68,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       throw error;
     }
     if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new ApiClientError('API request timed out', 408, 'TIMEOUT');
+      throw new ApiClientError('Analysis request timed out. Please try again.', 408, 'TIMEOUT');
     }
-    throw new ApiClientError('Unable to reach ScamShield AI backend service', 0, 'NETWORK_ERROR');
+    throw new ApiClientError(
+      'Unable to reach ScamShield AI backend API. Confirm the Express server is running.',
+      0,
+      'NETWORK_ERROR'
+    );
   } finally {
     window.clearTimeout(timeoutId);
   }

@@ -21,6 +21,9 @@ export interface EvidenceItem {
   highlight?: boolean;
 }
 
+/**
+ * Phase 1 Demonstration Data contract (used for mock dashboard/history records)
+ */
 export interface ScanResult {
   id: string;
   mode: ScanMode;
@@ -36,6 +39,129 @@ export interface ScanResult {
   explanation: string;
   recommendations: string[];
   isDemo: true;
+}
+
+/**
+ * Phase 2 Live Backend Analysis contract (no numeric risk scoring in Phase 2)
+ */
+export type AnalysisVerdict =
+  | 'likely_scam'
+  | 'suspicious'
+  | 'no_threats_detected'
+  | 'inconclusive';
+
+export interface LiveAnalysisIndicator {
+  id: string;
+  category: string;
+  label: string;
+  severity: 'info' | 'low' | 'medium' | 'high';
+  status: 'detected' | 'clear' | 'unverified' | 'unavailable';
+  source: 'deterministic' | 'gemini' | 'safe_browsing' | 'virustotal';
+  detail: string;
+}
+
+export interface LiveAnalysisEvidence {
+  id: string;
+  label: string;
+  value: string;
+  source: 'deterministic' | 'gemini' | 'safe_browsing' | 'virustotal';
+  highlight?: boolean;
+}
+
+export interface GeminiProviderSummary {
+  status:
+    | 'completed'
+    | 'unavailable'
+    | 'rate_limited'
+    | 'timeout'
+    | 'error'
+    | 'skipped'
+    | 'not_applicable';
+  model: string;
+  message: string;
+}
+
+export interface SafeBrowsingResult {
+  status:
+    | 'matched'
+    | 'no_match'
+    | 'unavailable'
+    | 'rate_limited'
+    | 'skipped'
+    | 'not_applicable';
+  threats: string[];
+  cacheDuration?: string;
+  message: string;
+}
+
+export interface VirusTotalStats {
+  malicious: number;
+  suspicious: number;
+  harmless: number;
+  undetected: number;
+  timeout: number;
+}
+
+export interface VirusTotalResult {
+  status:
+    | 'completed'
+    | 'pending'
+    | 'not_found'
+    | 'rate_limited'
+    | 'unavailable'
+    | 'not_configured'
+    | 'skipped'
+    | 'not_applicable';
+  urlId?: string;
+  analysisDate?: string;
+  stats?: VirusTotalStats;
+  message: string;
+}
+
+export interface UrlInspectionDetails {
+  normalizedUrl: string;
+  hostname: string;
+  protocol: string;
+  tld: string;
+  isPublicRoutable: boolean;
+  suspiciousCharacteristics: string[];
+}
+
+export interface EmailInspectionDetails {
+  senderAddress: string;
+  senderDomain: string;
+  displayName?: string;
+  displayNameMismatch: boolean;
+  replyToAddress?: string;
+  replyToMismatch: boolean;
+  subject: string;
+  embeddedUrls: string[];
+  authenticationStatus: 'unverified_from_pasted_content';
+  parsedFromEml: boolean;
+}
+
+export interface LiveAnalysisReport {
+  analysisId: string;
+  mode: ScanMode;
+  analyzedAt: string;
+  targetPreview: string;
+  verdict: AnalysisVerdict;
+  verdictLabel: string;
+  threatType: string;
+  confidence: number | null;
+  summary: string;
+  explanation: string;
+  indicators: LiveAnalysisIndicator[];
+  evidence: LiveAnalysisEvidence[];
+  recommendations: string[];
+  extractedText?: string;
+  urlDetails?: UrlInspectionDetails;
+  emailDetails?: EmailInspectionDetails;
+  providers: {
+    gemini: GeminiProviderSummary;
+    safeBrowsing: SafeBrowsingResult;
+    virusTotal: VirusTotalResult;
+  };
 }
 
 export interface RiskDistributionItem {
@@ -69,22 +195,24 @@ export interface UrlScanInput {
   mode: 'url';
   url: string;
   context?: string;
+  enableVirusTotal?: boolean;
 }
 
 export interface EmailScanInput {
   mode: 'email';
-  sender: string;
-  subject: string;
-  body: string;
+  sender?: string;
+  displayName?: string;
+  replyTo?: string;
+  subject?: string;
+  body?: string;
+  rawEmail?: string;
 }
 
 export interface ScreenshotScanInput {
   mode: 'screenshot';
-  fileName: string;
-  mimeType: string;
-  fileSizeBytes: number;
-  previewUrl?: string;
+  file: File;
   context?: string;
+  consent: boolean;
 }
 
 export type AnyScanInput =

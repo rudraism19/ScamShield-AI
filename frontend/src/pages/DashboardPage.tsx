@@ -87,7 +87,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <DemoDataBanner context="Dashboard metrics, charts, and activity records use clearly labelled mock data for Phase 1. Any scans you run in Universal Scanner update this session dynamically." />
+      <DemoDataBanner context="Dashboard metrics, charts, and recent activity remain clearly labelled Phase 1 mock data until Phase 4 database persistence. Use Universal Scanner for live Phase 2 inspection." />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

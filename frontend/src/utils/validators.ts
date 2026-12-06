@@ -48,17 +48,34 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function validateEmailFields(
   sender: string,
   subject: string,
-  body: string
+  body: string,
+  options?: { replyTo?: string; rawEmail?: string; useRawMode?: boolean }
 ): Record<string, string> {
   const errors: Record<string, string> = {};
+
+  if (options?.useRawMode) {
+    const raw = (options.rawEmail ?? '').trim();
+    if (!raw) {
+      errors.rawEmail = 'Please paste raw email source or .eml headers and body.';
+    } else if (raw.length < 15) {
+      errors.rawEmail = 'Raw email content must be at least 15 characters long.';
+    }
+    return errors;
+  }
+
   const trimmedSender = sender.trim();
   const trimmedSubject = subject.trim();
   const trimmedBody = body.trim();
+  const trimmedReplyTo = (options?.replyTo ?? '').trim();
 
   if (!trimmedSender) {
     errors.sender = 'Sender email address is required.';
   } else if (!EMAIL_REGEX.test(trimmedSender)) {
     errors.sender = 'Please enter a valid sender email address (e.g. alert@domain.com).';
+  }
+
+  if (trimmedReplyTo && !EMAIL_REGEX.test(trimmedReplyTo)) {
+    errors.replyTo = 'Please enter a valid Reply-To email address.';
   }
 
   if (!trimmedSubject) {

@@ -139,13 +139,14 @@ export function AppLayout() {
       <div className="space-y-3 pt-6">
         <div className="rounded-xl border border-slate-800/90 bg-navy-950/75 p-3.5 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-slate-200">Phase 1 Foundation</span>
-            <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
-              DEMO
+            <span className="font-semibold text-slate-200">Phase 2 Live Detection</span>
+            <span className="rounded bg-blue-500/20 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+              LIVE API
             </span>
           </div>
           <p className="mt-1.5 leading-relaxed text-slate-400">
-            Mock threat data active. External AI & threat intelligence engines arrive in Phase 2.
+            Universal Scanner uses live backend AI &amp; URL reputation APIs. Dashboard metrics
+            remain mock until Phase 4.
           </p>
         </div>
 

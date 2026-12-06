@@ -8,7 +8,6 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { DemoDataBanner } from '@/components/DemoDataBanner';
 import { EmailScannerForm } from '@/components/scanner/EmailScannerForm';
 import { MessageScannerForm } from '@/components/scanner/MessageScannerForm';
 import { ScreenshotScannerForm } from '@/components/scanner/ScreenshotScannerForm';
@@ -17,7 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useScanStore } from '@/hooks/useScanStore';
-import { runDemoScan } from '@/services/mockScanService';
+import { runLiveAnalysis } from '@/services/analysisService';
 import type { AnyScanInput, ScanMode } from '@/types/scan.types';
 
 const VALID_MODES: ScanMode[] = ['message', 'url', 'email', 'screenshot'];
@@ -32,7 +31,7 @@ function resolveInitialMode(param: string | null): ScanMode {
 export function ScannerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { addScanResult } = useScanStore();
+  const { addLiveReport } = useScanStore();
 
   const [activeMode, setActiveMode] = useState<ScanMode>(() =>
     resolveInitialMode(searchParams.get('mode'))
@@ -59,14 +58,14 @@ export function ScannerPage() {
     setSubmissionError(null);
 
     try {
-      const { result } = await runDemoScan(payload);
-      addScanResult(result);
-      navigate(`/results/${result.id}`);
+      const report = await runLiveAnalysis(payload);
+      addLiveReport(report);
+      navigate(`/results/${report.analysisId}`);
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Unable to complete scan validation. Please check your input and try again.';
+          : 'Unable to complete live analysis. Please check your input and backend connection.';
       setSubmissionError(message);
     } finally {
       setIsSubmitting(false);
@@ -75,12 +74,10 @@ export function ScannerPage() {
 
   return (
     <div className="space-y-6">
-      <DemoDataBanner context="Universal Scanner validates inputs against the Express Zod schema when the API is online and generates structured Phase 1 demonstration threat reports." />
-
       {submissionError && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Scan Validation Error</AlertTitle>
+          <AlertTitle>Analysis Request Error</AlertTitle>
           <AlertDescription>{submissionError}</AlertDescription>
         </Alert>
       )}
@@ -90,7 +87,8 @@ export function ScannerPage() {
           <CardHeader>
             <CardTitle>Select Threat Inspection Mode</CardTitle>
             <CardDescription>
-              Choose the input channel matching the suspicious content you want to verify.
+              Submit suspicious artifacts directly to the live Phase 2 ScamShield AI backend
+              analysis endpoints.
             </CardDescription>
           </CardHeader>
 
@@ -140,30 +138,30 @@ export function ScannerPage() {
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2 text-cyan-300">
                 <ShieldCheck className="h-5 w-5" />
-                <CardTitle className="text-base">Inspection Pipeline</CardTitle>
+                <CardTitle className="text-base">Phase 2 Analysis Pipeline</CardTitle>
               </div>
             </CardHeader>
             <CardContent className="space-y-4 text-xs sm:text-sm text-slate-300">
               <div className="rounded-lg border border-slate-800 bg-navy-950/75 p-3.5 space-y-1">
-                <p className="font-semibold text-white">1. Client & API Validation</p>
+                <p className="font-semibold text-white">1. Deterministic &amp; SSRF-Safe Checks</p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Inputs are verified on-device and via{' '}
-                  <code className="font-mono text-cyan-300">POST /api/scans/validate</code> using
-                  Zod schemas.
+                  Inputs are validated via Zod schemas, checked for social-engineering &amp; fake-offer
+                  signals, and inspected structurally without ever visiting untrusted URLs.
                 </p>
               </div>
               <div className="rounded-lg border border-slate-800 bg-navy-950/75 p-3.5 space-y-1">
-                <p className="font-semibold text-white">2. Phase 1 Demo Triage</p>
+                <p className="font-semibold text-white">2. Threat Reputation Feeds</p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Generates a deterministic demonstration report showing risk score, threat category,
-                  indicators, and recommended actions.
+                  URLs query <span className="text-cyan-300">Google Safe Browsing v5</span> and
+                  optional <span className="text-cyan-300">VirusTotal v3</span>. Unavailable keys
+                  are reported honestly.
                 </p>
               </div>
               <div className="rounded-lg border border-slate-800 bg-navy-950/75 p-3.5 space-y-1">
-                <p className="font-semibold text-white">3. Future Live Engines</p>
+                <p className="font-semibold text-white">3. Gemini Multimodal AI Reasoning</p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Gemini multimodal reasoning, Google Safe Browsing, VirusTotal, and Supabase
-                  persistence integrate in upcoming phases.
+                  Google Gemini analyzes text and consented screenshots inside untrusted-data
+                  boundaries to produce structured evidence and protective actions.
                 </p>
               </div>
             </CardContent>
