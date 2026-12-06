@@ -15,6 +15,7 @@ export default defineConfig({
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-charts': ['recharts'],
+          'vendor-pdf': ['jspdf'],
           'vendor-ui': [
             'lucide-react',
             '@radix-ui/react-dialog',

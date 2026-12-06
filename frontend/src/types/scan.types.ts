@@ -1,8 +1,6 @@
 export type ScanMode = 'message' | 'url' | 'email' | 'screenshot' | 'combined';
 
-export type ExplanationLanguage = 'en' | 'hi';
-
-export type RiskCategory = 'Safe' | 'Warning' | 'High Risk' | 'Critical';
+export type ExplanationLanguage = 'en' | 'hi' | 'hinglish';
 
 export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
 
@@ -20,45 +18,6 @@ export type FindingVerificationStatus =
   | 'UNVERIFIED_CLAIM'
   | 'NO_KNOWN_THREAT'
   | 'SOURCE_UNAVAILABLE';
-
-export type ScanStatus = 'Completed' | 'Flagged' | 'Verified Safe';
-
-export type IndicatorSeverity = 'low' | 'medium' | 'high' | 'critical';
-
-export interface ThreatIndicator {
-  id: string;
-  label: string;
-  severity: IndicatorSeverity;
-  status: 'Detected' | 'Passed' | 'Review';
-  summary: string;
-}
-
-export interface EvidenceItem {
-  id: string;
-  label: string;
-  value: string;
-  highlight?: boolean;
-}
-
-/**
- * Phase 1 Demonstration Data contract (used for mock dashboard/history records)
- */
-export interface ScanResult {
-  id: string;
-  mode: ScanMode;
-  targetPreview: string;
-  submittedAt: string;
-  status: ScanStatus;
-  riskScore: number;
-  riskCategory: RiskCategory;
-  threatType: string;
-  confidence: number;
-  indicators: ThreatIndicator[];
-  evidence: EvidenceItem[];
-  explanation: string;
-  recommendations: string[];
-  isDemo: true;
-}
 
 export type EvidenceSource =
   | 'deterministic'
@@ -142,6 +101,23 @@ export interface EmailInspectionDetails {
   parsedFromEml: boolean;
 }
 
+export interface RedactedEmailMetadata {
+  senderDomain: string;
+  displayNameMismatch: boolean;
+  replyToMismatch: boolean;
+  authenticationStatus: 'unverified_from_pasted_content';
+  parsedFromEml: boolean;
+}
+
+export interface RedactedUrlMetadata {
+  hostname: string;
+  protocol: string;
+  tld: string;
+  isPublicRoutable: boolean;
+  suspiciousCharacteristics: string[];
+  sanitizedLocation: string;
+}
+
 export interface ScoreBreakdownItem {
   bucket: string;
   label: string;
@@ -180,7 +156,8 @@ export interface ConfidenceAssessment {
 }
 
 /**
- * Phase 3 Unified Live Risk Assessment Report contract
+ * Live Unified Risk Assessment Report returned from Phase 3 backend endpoints.
+ * Held only in active memory; sanitized before writing to browser localStorage.
  */
 export interface LiveAnalysisReport {
   success: true;
@@ -215,25 +192,93 @@ export interface LiveAnalysisReport {
   emailDetails?: EmailInspectionDetails;
 }
 
-export interface RiskDistributionItem {
-  category: RiskCategory;
+/**
+ * Privacy-first localStorage persisted report record.
+ * Never retains raw messages, OTPs, passwords, full email contents, or screenshot OCR/images.
+ */
+export interface StoredScanRecord {
+  schemaVersion: 1;
+  scanId: string;
+  analyzedAt: string;
+  mode: ScanMode;
+  language: ExplanationLanguage;
+  redactedTargetLabel: string;
+  riskScore: number;
+  riskLevel: RiskLevel;
+  categories: string[];
+  verificationStatus: VerificationStatus;
+  confidence: ConfidenceAssessment;
+  indicators: EvidenceFinding[];
+  evidence: EvidenceCardItem[];
+  indicatorExplanations: IndicatorExplanation[];
+  summary: string;
+  explanation: string;
+  recommendations: string[];
+  sourceStatuses: LiveAnalysisReport['sourceStatuses'];
+  scoreBreakdown: ScoreBreakdownItem[];
+  scoringMethodologyNote: string;
+  urlMetadata?: RedactedUrlMetadata;
+  emailMetadata?: RedactedEmailMetadata;
+}
+
+export type AnyDisplayReport = LiveAnalysisReport | StoredScanRecord;
+
+export interface LocalRiskDistributionItem {
+  level: RiskLevel;
+  label: string;
   count: number;
   color: string;
 }
 
-export interface WeeklyTrendPoint {
-  day: string;
-  scans: number;
-  threats: number;
+export interface ScanTypeDistributionItem {
+  mode: ScanMode;
+  label: string;
+  count: number;
+  highRiskOrConfirmed: number;
 }
 
 export interface DashboardSummary {
   totalScans: number;
-  threatsDetected: number;
+  confirmedThreats: number;
   highRiskScans: number;
-  averageConfidence: number;
-  riskDistribution: RiskDistributionItem[];
-  weeklyTrend: WeeklyTrendPoint[];
+  suspiciousUnverified: number;
+  averageRiskScore: number;
+  riskDistribution: LocalRiskDistributionItem[];
+  scanTypeDistribution: ScanTypeDistributionItem[];
+}
+
+export interface UserPreferences {
+  schemaVersion: 1;
+  explanationLanguage: ExplanationLanguage;
+  enableVirusTotalByDefault: boolean;
+  updatedAt: string;
+}
+
+export type CommunityUrlCategory =
+  | 'Phishing'
+  | 'Fake Offer / Store'
+  | 'Impersonation'
+  | 'Malware / APK'
+  | 'Financial / UPI Scam'
+  | 'Suspicious Other';
+
+export interface CommunityUrlReport {
+  id: string;
+  url: string;
+  hostname: string;
+  category: CommunityUrlCategory;
+  notes?: string;
+  reportedAt: string;
+  verificationStatus: 'UNVERIFIED';
+  storageScope: 'browser_local_only';
+}
+
+export interface HistoryQueryFilters {
+  query: string;
+  mode: 'all' | ScanMode;
+  riskLevel: 'all' | RiskLevel;
+  verificationStatus: 'all' | VerificationStatus;
+  sortBy: 'newest' | 'oldest' | 'highest_risk' | 'lowest_risk';
 }
 
 export interface MessageScanInput {
