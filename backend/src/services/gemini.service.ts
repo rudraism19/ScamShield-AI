@@ -315,12 +315,19 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
   }
 
   async function analyzeText(params: {
-    kind: 'message' | 'url' | 'email';
+    kind: 'message' | 'url' | 'email' | 'combined';
     untrustedContent: string;
     verifiedContext?: Record<string, unknown>;
+    language?: 'en' | 'hi';
   }): Promise<GeminiExecutionResult> {
+    const langInstruction =
+      params.language === 'hi'
+        ? 'LANGUAGE REQUIREMENT: Write "summary", "explanation", "detectedTactics[].detail", and "recommendations" in clear, natural Hindi (Devanagari script). Keep "classification", "detectedTactics[].category", and verbatim "evidenceQuotes" in their exact original text/codes.'
+        : 'LANGUAGE REQUIREMENT: Write natural-language explanation fields in clear English.';
+
     const prompt = [
       `Analyze the following ${params.kind} submission for scam, phishing, fake offer, and social-engineering threats.`,
+      langInstruction,
       params.verifiedContext
         ? `VERIFIED DETERMINISTIC & REPUTATION CONTEXT (trusted server metadata):\n${JSON.stringify(params.verifiedContext, null, 2)}`
         : '',
@@ -336,10 +343,17 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
     buffer: Buffer;
     mimeType: 'image/png' | 'image/jpeg' | 'image/webp';
     context?: string;
+    language?: 'en' | 'hi';
   }): Promise<GeminiExecutionResult> {
     const base64Data = params.buffer.toString('base64');
+    const langInstruction =
+      params.language === 'hi'
+        ? 'LANGUAGE REQUIREMENT: Keep "extractedText" and "evidenceQuotes" verbatim as visible in the image, and write "summary", "explanation", "detectedTactics[].detail", and "recommendations" in clear, natural Hindi (Devanagari script).'
+        : 'LANGUAGE REQUIREMENT: Write natural-language explanation fields in clear English.';
+
     const prompt = [
       'Inspect this untrusted screenshot image. First transcribe visible text into extractedText, then identify phishing, scareware, fake offers, impersonation, OTP theft, or social-engineering tactics strictly from what is visible.',
+      langInstruction,
       params.context
         ? `User-provided note (untrusted):\n<UNTRUSTED_USER_CONTENT>\n${params.context}\n</UNTRUSTED_USER_CONTENT>`
         : '',

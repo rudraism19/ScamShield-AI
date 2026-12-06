@@ -1,23 +1,24 @@
 import { simpleParser } from 'mailparser';
 import { z } from 'zod';
 import type {
-  AnalysisEvidence,
-  AnalysisIndicator,
-  AnalysisReport,
   EmailInspectionDetails,
   SafeBrowsingResult,
+  UnifiedRiskReport,
 } from '../types/analysis.types.js';
-import {
-  formatAnalysisReport,
-  truncatePreview,
-} from '../utils/responseFormatter.js';
+import { truncatePreview } from '../utils/responseFormatter.js';
 import { analyzeSocialEngineeringText } from '../utils/socialEngineeringDetector.js';
 import {
   extractUrlsFromText,
   inspectUrlCharacteristics,
   parseAndValidateUrl,
 } from '../utils/urlValidator.js';
+import {
+  aggregateEvidence,
+  type DeterministicEvidenceInput,
+  type DeterministicFindingInput,
+} from './evidence.service.js';
 import { analyzeTextWithGemini } from './gemini.service.js';
+import { buildUnifiedRiskReport } from './report.service.js';
 import { checkUrlWithSafeBrowsing } from './safeBrowsing.service.js';
 
 export const emailAnalysisSchema = z
@@ -28,6 +29,7 @@ export const emailAnalysisSchema = z
     subject: z.string().trim().max(400).optional(),
     body: z.string().trim().max(25000).optional(),
     rawEmail: z.string().trim().max(50000).optional(),
+    language: z.enum(['en', 'hi']).optional().default('en'),
   })
   .superRefine((data, ctx) => {
     if (data.rawEmail) {
@@ -90,7 +92,6 @@ function detectDisplayNameMismatch(displayName: string | undefined, senderDomain
   if (!displayName || !senderDomain) return { mismatch: false };
   const cleanName = displayName.trim();
 
-  // Check if display name embeds another email address from a different domain
   const embeddedEmail = cleanName.match(/[a-zA-Z0-9._%+-]+@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
   if (embeddedEmail?.[1] && embeddedEmail[1].toLowerCase() !== senderDomain) {
     return {
@@ -99,7 +100,6 @@ function detectDisplayNameMismatch(displayName: string | undefined, senderDomain
     };
   }
 
-  // Check brand-name impersonation in display name vs non-matching domain
   const lowerName = cleanName.toLowerCase();
   for (const hint of BRAND_DOMAIN_HINTS) {
     if (lowerName.includes(hint.keyword)) {
@@ -130,9 +130,10 @@ export interface EmailAnalysisDeps {
 export async function analyzeEmail(
   input: EmailAnalysisInput,
   deps: EmailAnalysisDeps = {}
-): Promise<AnalysisReport> {
+): Promise<UnifiedRiskReport> {
   const analyzeText = deps.analyzeText ?? analyzeTextWithGemini;
   const checkSafeBrowsing = deps.checkSafeBrowsing ?? checkUrlWithSafeBrowsing;
+  const language = input.language ?? 'en';
 
   let senderAddress = input.sender ?? '';
   let displayName = input.displayName;
@@ -154,46 +155,67 @@ export async function analyzeEmail(
     if (replyEntry?.address && !replyToAddress) replyToAddress = replyEntry.address;
 
     if (parsedMail.subject && !subject) subject = parsedMail.subject;
-    const textBody = parsedMail.text?.trim() || (typeof parsedMail.html === 'string' ? parsedMail.html : '');
+    const textBody =
+      parsedMail.text?.trim() || (typeof parsedMail.html === 'string' ? parsedMail.html : '');
     if (textBody) bodyText = textBody;
   }
 
   const senderDomain = extractDomain(senderAddress);
   const replyToDomain = replyToAddress ? extractDomain(replyToAddress) : '';
-  const replyToMismatch = Boolean(replyToAddress && replyToDomain && senderDomain && replyToDomain !== senderDomain);
+  const replyToMismatch = Boolean(
+    replyToAddress && replyToDomain && senderDomain && replyToDomain !== senderDomain
+  );
   const displayMismatchCheck = detectDisplayNameMismatch(displayName, senderDomain);
 
   const combinedText = `${subject}\n${bodyText}`;
   const socialSignals = analyzeSocialEngineeringText(combinedText);
   const embeddedUrls = extractUrlsFromText(bodyText);
 
-  const deterministicIndicators: AnalysisIndicator[] = [...socialSignals.indicators];
-  const deterministicEvidence: AnalysisEvidence[] = [
-    ...socialSignals.evidence,
+  const deterministicFindings: DeterministicFindingInput[] = socialSignals.indicators.map(
+    (ind, idx) => ({
+      id: ind.id,
+      category: ind.category,
+      label: ind.label,
+      severity: ind.severity,
+      status: ind.status,
+      detail: ind.detail,
+      supportingEvidence: socialSignals.evidence[idx]?.value
+        ? [socialSignals.evidence[idx].value]
+        : [],
+      whereAppeared: 'Email subject / body text',
+    })
+  );
+
+  const deterministicEvidence: DeterministicEvidenceInput[] = [
+    ...socialSignals.evidence.map((ev) => ({
+      id: ev.id,
+      label: ev.label,
+      value: ev.value,
+      highlight: ev.highlight,
+    })),
     {
       id: 'email-sender',
       label: 'Sender Address',
       value: displayName ? `${displayName} <${senderAddress}>` : senderAddress || 'Not provided',
-      source: 'deterministic',
       highlight: displayMismatchCheck.mismatch,
     },
     {
       id: 'email-subject',
       label: 'Subject Line',
       value: subject || '(No subject)',
-      source: 'deterministic',
     },
   ];
 
   if (displayMismatchCheck.mismatch && displayMismatchCheck.reason) {
-    deterministicIndicators.push({
+    deterministicFindings.push({
       id: 'email-display-mismatch',
       category: 'impersonation',
       label: 'Sender Display-Name Mismatch',
       severity: 'high',
       status: 'detected',
-      source: 'deterministic',
       detail: displayMismatchCheck.reason,
+      supportingEvidence: [`${displayName ?? ''} <${senderAddress}>`],
+      whereAppeared: 'Email From header',
     });
   }
 
@@ -202,33 +224,33 @@ export async function analyzeEmail(
       id: 'email-reply-to',
       label: 'Reply-To Address',
       value: replyToAddress,
-      source: 'deterministic',
       highlight: replyToMismatch,
     });
 
     if (replyToMismatch) {
-      deterministicIndicators.push({
+      deterministicFindings.push({
         id: 'email-replyto-mismatch',
         category: 'impersonation',
         label: 'Reply-To Domain Mismatch',
         severity: 'high',
         status: 'detected',
-        source: 'deterministic',
         detail: `Reply-To domain "${replyToDomain}" differs from sender domain "${senderDomain}".`,
+        supportingEvidence: [`Sender: ${senderAddress}`, `Reply-To: ${replyToAddress}`],
+        whereAppeared: 'Email Reply-To header',
       });
     }
   }
 
-  // Explicitly report authentication status as unverified from pasted text
-  deterministicIndicators.push({
+  deterministicFindings.push({
     id: 'email-auth-unverified',
     category: 'authentication',
     label: 'SPF / DKIM / DMARC Verification',
     severity: 'info',
     status: 'unverified',
-    source: 'deterministic',
     detail:
       'SPF, DKIM, and DMARC cryptographic signatures cannot be verified from pasted email content.',
+    supportingEvidence: ['Pasted email content lacks verifiable MTA cryptographic signatures'],
+    whereAppeared: 'Email authentication headers',
   });
 
   let safeBrowsingResult: SafeBrowsingResult = {
@@ -244,7 +266,6 @@ export async function analyzeEmail(
         id: `email-url-${idx + 1}`,
         label: 'Extracted Email Link',
         value: urlStr,
-        source: 'deterministic',
         highlight: true,
       });
 
@@ -252,9 +273,15 @@ export async function analyzeEmail(
       const inspection = inspectUrlCharacteristics(parsed);
       for (const ind of inspection.indicators) {
         if (ind.status === 'detected') {
-          deterministicIndicators.push({
-            ...ind,
+          deterministicFindings.push({
             id: `email-${idx + 1}-${ind.id}`,
+            category: ind.category,
+            label: ind.label,
+            severity: ind.severity,
+            status: ind.status,
+            detail: ind.detail,
+            supportingEvidence: [urlStr],
+            whereAppeared: `Embedded URL in email (${parsed.hostname})`,
           });
         }
       }
@@ -283,6 +310,7 @@ export async function analyzeEmail(
 
   const geminiRes = await analyzeText({
     kind: 'email',
+    language,
     untrustedContent: `From: ${displayName ? `${displayName} <${senderAddress}>` : senderAddress}\nReply-To: ${replyToAddress ?? 'Not specified'}\nSubject: ${subject}\n\n${bodyText}`,
     verifiedContext: {
       senderAddress,
@@ -293,7 +321,7 @@ export async function analyzeEmail(
       embeddedUrls,
       safeBrowsingStatus: safeBrowsingResult.status,
       safeBrowsingThreats: safeBrowsingResult.threats,
-      deterministicSignals: deterministicIndicators.map((i) => ({
+      deterministicSignals: deterministicFindings.map((i) => ({
         category: i.category,
         label: i.label,
         severity: i.severity,
@@ -301,18 +329,36 @@ export async function analyzeEmail(
     },
   });
 
-  return formatAnalysisReport({
+  const aggregated = aggregateEvidence({
     mode: 'email',
-    targetPreview: truncatePreview(`${senderAddress || 'Email'} — "${subject}"`, 110),
-    deterministicIndicators,
+    deterministicFindings,
     deterministicEvidence,
     geminiData: geminiRes.data,
     geminiProvider: geminiRes.provider,
-    safeBrowsingProvider: safeBrowsingResult,
-    virusTotalProvider: {
+    safeBrowsing: safeBrowsingResult,
+    virusTotal: {
       status: 'not_applicable',
       message: 'Private email content is never transmitted to VirusTotal.',
     },
+    urlHaus: {
+      status: 'not_applicable',
+      threats: [],
+      message: 'URLhaus is not queried for private email content.',
+    },
+    phishTank: {
+      status: 'not_applicable',
+      threats: [],
+      message: 'PhishTank is not queried for private email content.',
+    },
+    reputationTargetUrl: embeddedUrls[0],
+  });
+
+  return buildUnifiedRiskReport({
+    mode: 'email',
+    language,
+    targetPreview: truncatePreview(`${senderAddress || 'Email'} — "${subject}"`, 110),
+    aggregated,
+    geminiData: geminiRes.data,
     emailDetails,
   });
 }

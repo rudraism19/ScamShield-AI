@@ -1,22 +1,23 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import type {
-  AnalysisEvidence,
-  AnalysisIndicator,
-  AnalysisReport,
   SafeBrowsingResult,
+  UnifiedRiskReport,
 } from '../types/analysis.types.js';
-import {
-  formatAnalysisReport,
-  truncatePreview,
-} from '../utils/responseFormatter.js';
+import { truncatePreview } from '../utils/responseFormatter.js';
 import { analyzeSocialEngineeringText } from '../utils/socialEngineeringDetector.js';
 import {
   extractUrlsFromText,
   inspectUrlCharacteristics,
   parseAndValidateUrl,
 } from '../utils/urlValidator.js';
+import {
+  aggregateEvidence,
+  type DeterministicEvidenceInput,
+  type DeterministicFindingInput,
+} from './evidence.service.js';
 import { analyzeTextWithGemini } from './gemini.service.js';
+import { buildUnifiedRiskReport } from './report.service.js';
 import { checkUrlWithSafeBrowsing } from './safeBrowsing.service.js';
 
 export const messageAnalysisSchema = z
@@ -34,6 +35,7 @@ export const messageAnalysisSchema = z
       .max(5000, 'Message cannot exceed 5000 characters')
       .optional(),
     channel: z.string().trim().max(80).optional(),
+    language: z.enum(['en', 'hi']).optional().default('en'),
   })
   .refine((data) => Boolean(data.message || data.content), {
     message: 'Message text is required',
@@ -42,6 +44,7 @@ export const messageAnalysisSchema = z
   .transform((data) => ({
     message: (data.message ?? data.content) as string,
     channel: data.channel,
+    language: data.language,
   }));
 
 export type MessageAnalysisInput = z.infer<typeof messageAnalysisSchema>;
@@ -54,22 +57,41 @@ export interface MessageAnalysisDeps {
 export async function analyzeMessage(
   input: MessageAnalysisInput,
   deps: MessageAnalysisDeps = {}
-): Promise<AnalysisReport> {
+): Promise<UnifiedRiskReport> {
   const analyzeText = deps.analyzeText ?? analyzeTextWithGemini;
   const checkSafeBrowsing = deps.checkSafeBrowsing ?? checkUrlWithSafeBrowsing;
+  const language = input.language ?? 'en';
 
   const socialSignals = analyzeSocialEngineeringText(input.message);
   const embeddedUrls = extractUrlsFromText(input.message);
 
-  const deterministicIndicators: AnalysisIndicator[] = [...socialSignals.indicators];
-  const deterministicEvidence: AnalysisEvidence[] = [...socialSignals.evidence];
+  const deterministicFindings: DeterministicFindingInput[] = socialSignals.indicators.map(
+    (ind, idx) => ({
+      id: ind.id,
+      category: ind.category,
+      label: ind.label,
+      severity: ind.severity,
+      status: ind.status,
+      detail: ind.detail,
+      supportingEvidence: socialSignals.evidence[idx]?.value
+        ? [socialSignals.evidence[idx].value]
+        : [],
+      whereAppeared: 'Submitted message text',
+    })
+  );
+
+  const deterministicEvidence: DeterministicEvidenceInput[] = socialSignals.evidence.map((ev) => ({
+    id: ev.id,
+    label: ev.label,
+    value: ev.value,
+    highlight: ev.highlight,
+  }));
 
   if (input.channel) {
     deterministicEvidence.push({
       id: 'msg-channel',
       label: 'Source Channel',
       value: input.channel,
-      source: 'deterministic',
     });
   }
 
@@ -86,7 +108,6 @@ export async function analyzeMessage(
         id: `msg-url-${idx + 1}`,
         label: 'Embedded URL',
         value: urlStr,
-        source: 'deterministic',
         highlight: true,
       });
 
@@ -94,9 +115,15 @@ export async function analyzeMessage(
       const urlInspection = inspectUrlCharacteristics(parsed);
       for (const ind of urlInspection.indicators) {
         if (ind.status === 'detected') {
-          deterministicIndicators.push({
-            ...ind,
+          deterministicFindings.push({
             id: `msg-${idx + 1}-${ind.id}`,
+            category: ind.category,
+            label: ind.label,
+            severity: ind.severity,
+            status: ind.status,
+            detail: ind.detail,
+            supportingEvidence: [urlStr],
+            whereAppeared: `Embedded URL (${parsed.hostname})`,
           });
         }
       }
@@ -108,39 +135,18 @@ export async function analyzeMessage(
         });
       }
     }
-
-    if (safeBrowsingResult.status === 'matched') {
-      deterministicIndicators.push({
-        id: 'msg-sb-match',
-        category: 'reputation',
-        label: 'Embedded URL Flagged by Safe Browsing v5',
-        severity: 'high',
-        status: 'detected',
-        source: 'safe_browsing',
-        detail: safeBrowsingResult.message,
-      });
-    } else if (safeBrowsingResult.status === 'unavailable' || safeBrowsingResult.status === 'rate_limited') {
-      deterministicIndicators.push({
-        id: 'msg-sb-unavailable',
-        category: 'reputation',
-        label: 'Safe Browsing v5 Check Unavailable',
-        severity: 'info',
-        status: 'unavailable',
-        source: 'safe_browsing',
-        detail: safeBrowsingResult.message,
-      });
-    }
   }
 
   const geminiRes = await analyzeText({
     kind: 'message',
     untrustedContent: input.message,
+    language,
     verifiedContext: {
       channel: input.channel ?? 'Unspecified',
       embeddedUrls,
       safeBrowsingStatus: safeBrowsingResult.status,
       safeBrowsingThreats: safeBrowsingResult.threats,
-      deterministicSignals: deterministicIndicators.map((i) => ({
+      deterministicSignals: deterministicFindings.map((i) => ({
         category: i.category,
         label: i.label,
         severity: i.severity,
@@ -148,19 +154,37 @@ export async function analyzeMessage(
     },
   });
 
-  return formatAnalysisReport({
+  const aggregated = aggregateEvidence({
     mode: 'message',
-    targetPreview: truncatePreview(input.message, 110),
-    deterministicIndicators,
+    deterministicFindings,
     deterministicEvidence,
     geminiData: geminiRes.data,
     geminiProvider: geminiRes.provider.model
       ? geminiRes.provider
       : { ...geminiRes.provider, model: env.GEMINI_MODEL },
-    safeBrowsingProvider: safeBrowsingResult,
-    virusTotalProvider: {
+    safeBrowsing: safeBrowsingResult,
+    virusTotal: {
       status: 'not_applicable',
-      message: 'VirusTotal URL check applies only to URL inspection mode.',
+      message: 'VirusTotal is not queried for plain messages without dedicated URL scan.',
     },
+    urlHaus: {
+      status: 'not_applicable',
+      threats: [],
+      message: 'URLhaus is not queried for plain message scans.',
+    },
+    phishTank: {
+      status: 'not_applicable',
+      threats: [],
+      message: 'PhishTank is not queried for plain message scans.',
+    },
+    reputationTargetUrl: embeddedUrls[0],
+  });
+
+  return buildUnifiedRiskReport({
+    mode: 'message',
+    language,
+    targetPreview: truncatePreview(input.message, 110),
+    aggregated,
+    geminiData: geminiRes.data,
   });
 }

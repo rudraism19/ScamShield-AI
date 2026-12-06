@@ -1,13 +1,21 @@
 import type {
-  AnalysisEvidence,
-  AnalysisIndicator,
-  AnalysisReport,
+  ExplanationLanguage,
+  UnifiedRiskReport,
 } from '../types/analysis.types.js';
 import { AppError } from '../utils/AppError.js';
-import { formatAnalysisReport } from '../utils/responseFormatter.js';
 import { analyzeSocialEngineeringText } from '../utils/socialEngineeringDetector.js';
-import { extractUrlsFromText } from '../utils/urlValidator.js';
+import {
+  extractUrlsFromText,
+  inspectUrlCharacteristics,
+  parseAndValidateUrl,
+} from '../utils/urlValidator.js';
+import {
+  aggregateEvidence,
+  type DeterministicEvidenceInput,
+  type DeterministicFindingInput,
+} from './evidence.service.js';
 import { analyzeImageWithGemini } from './gemini.service.js';
+import { buildUnifiedRiskReport } from './report.service.js';
 
 export type SupportedScreenshotMime = 'image/png' | 'image/jpeg' | 'image/webp';
 
@@ -15,7 +23,6 @@ function hasValidMagicBytes(buffer: Buffer, mimeType: SupportedScreenshotMime): 
   if (buffer.length < 12) return false;
 
   if (mimeType === 'image/png') {
-    // 89 50 4E 47 0D 0A 1A 0A
     return (
       buffer[0] === 0x89 &&
       buffer[1] === 0x50 &&
@@ -25,12 +32,10 @@ function hasValidMagicBytes(buffer: Buffer, mimeType: SupportedScreenshotMime): 
   }
 
   if (mimeType === 'image/jpeg') {
-    // FF D8 FF
     return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   }
 
   if (mimeType === 'image/webp') {
-    // "RIFF" .... "WEBP"
     return (
       buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
       buffer.subarray(8, 12).toString('ascii') === 'WEBP'
@@ -44,6 +49,7 @@ export interface ScreenshotAnalysisInput {
   file?: Express.Multer.File;
   context?: string;
   consent?: boolean;
+  language?: ExplanationLanguage;
 }
 
 export interface ScreenshotAnalysisDeps {
@@ -53,9 +59,10 @@ export interface ScreenshotAnalysisDeps {
 export async function analyzeScreenshot(
   input: ScreenshotAnalysisInput,
   deps: ScreenshotAnalysisDeps = {}
-): Promise<AnalysisReport> {
+): Promise<UnifiedRiskReport> {
   const analyzeImage = deps.analyzeImage ?? analyzeImageWithGemini;
   const file = input.file;
+  const language = input.language ?? 'en';
 
   if (!file) {
     throw new AppError('Screenshot image file is required.', 400, 'VALIDATION_ERROR', [
@@ -94,12 +101,11 @@ export async function analyzeScreenshot(
     );
   }
 
-  const deterministicEvidence: AnalysisEvidence[] = [
+  const deterministicEvidence: DeterministicEvidenceInput[] = [
     {
       id: 'img-filename',
       label: 'Uploaded Artifact (In-Memory Only)',
       value: `${file.originalname} (${normalizedMime}, ${Math.max(1, Math.round(file.size / 1024))} KB)`,
-      source: 'deterministic',
     },
   ];
 
@@ -108,27 +114,24 @@ export async function analyzeScreenshot(
       id: 'img-context',
       label: 'Submitted Visual Context',
       value: input.context,
-      source: 'deterministic',
     });
   }
 
-  const deterministicIndicators: AnalysisIndicator[] = [];
+  const targetPreview = `${file.originalname} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
 
-  // Honor explicit refusal of third-party transmission
   if (input.consent === false) {
-    return formatAnalysisReport({
+    const aggregated = aggregateEvidence({
       mode: 'screenshot',
-      targetPreview: `${file.originalname} (${Math.max(1, Math.round(file.size / 1024))} KB)`,
-      deterministicIndicators: [
+      deterministicFindings: [
         {
           id: 'img-consent-withheld',
           category: 'social_engineering',
           label: 'AI Transmission Consent Withheld',
           severity: 'info',
           status: 'unverified',
-          source: 'deterministic',
           detail:
             'Image was validated locally in memory and not transmitted to Gemini Vision because consent was declined.',
+          whereAppeared: 'Screenshot upload consent check',
         },
       ],
       deterministicEvidence,
@@ -138,15 +141,33 @@ export async function analyzeScreenshot(
         model: 'none',
         message: 'User consent was not granted for sending screenshot to AI service.',
       },
-      safeBrowsingProvider: {
+      safeBrowsing: {
         status: 'not_applicable',
         threats: [],
         message: 'Safe Browsing does not process private image uploads.',
       },
-      virusTotalProvider: {
+      virusTotal: {
         status: 'not_applicable',
         message: 'Private screenshots are never uploaded to VirusTotal.',
       },
+      urlHaus: {
+        status: 'not_applicable',
+        threats: [],
+        message: 'URLhaus does not process private image uploads.',
+      },
+      phishTank: {
+        status: 'not_applicable',
+        threats: [],
+        message: 'PhishTank does not process private image uploads.',
+      },
+    });
+
+    return buildUnifiedRiskReport({
+      mode: 'screenshot',
+      language,
+      targetPreview,
+      aggregated,
+      geminiData: null,
       extractedText: '',
     });
   }
@@ -155,14 +176,37 @@ export async function analyzeScreenshot(
     buffer: file.buffer,
     mimeType: normalizedMime,
     context: input.context,
+    language,
   });
 
   const extractedText = geminiRes.data?.extractedText?.trim() ?? '';
+  const deterministicFindings: DeterministicFindingInput[] = [];
 
   if (extractedText) {
     const textSignals = analyzeSocialEngineeringText(extractedText);
-    deterministicIndicators.push(...textSignals.indicators);
-    deterministicEvidence.push(...textSignals.evidence);
+    textSignals.indicators.forEach((ind, idx) => {
+      deterministicFindings.push({
+        id: ind.id,
+        category: ind.category,
+        label: ind.label,
+        severity: ind.severity,
+        status: ind.status,
+        detail: ind.detail,
+        supportingEvidence: textSignals.evidence[idx]?.value
+          ? [textSignals.evidence[idx].value]
+          : [],
+        whereAppeared: 'OCR text extracted from screenshot',
+      });
+    });
+
+    textSignals.evidence.forEach((ev) => {
+      deterministicEvidence.push({
+        id: ev.id,
+        label: ev.label,
+        value: ev.value,
+        highlight: ev.highlight,
+      });
+    });
 
     const urlsInImage = extractUrlsFromText(extractedText);
     urlsInImage.forEach((url, idx) => {
@@ -170,28 +214,60 @@ export async function analyzeScreenshot(
         id: `img-extracted-url-${idx + 1}`,
         label: 'URL Extracted from Screenshot',
         value: url,
-        source: 'deterministic',
         highlight: true,
+      });
+      const parsed = parseAndValidateUrl(url);
+      const urlInspection = inspectUrlCharacteristics(parsed);
+      urlInspection.indicators.forEach((uInd) => {
+        if (uInd.status === 'detected') {
+          deterministicFindings.push({
+            id: `img-url-${idx + 1}-${uInd.id}`,
+            category: uInd.category,
+            label: uInd.label,
+            severity: uInd.severity,
+            status: uInd.status,
+            detail: uInd.detail,
+            supportingEvidence: [url],
+            whereAppeared: `URL visible inside screenshot (${parsed.hostname})`,
+          });
+        }
       });
     });
   }
 
-  return formatAnalysisReport({
+  const aggregated = aggregateEvidence({
     mode: 'screenshot',
-    targetPreview: `${file.originalname} (${Math.max(1, Math.round(file.size / 1024))} KB)`,
-    deterministicIndicators,
+    deterministicFindings,
     deterministicEvidence,
     geminiData: geminiRes.data,
     geminiProvider: geminiRes.provider,
-    safeBrowsingProvider: {
+    safeBrowsing: {
       status: 'not_applicable',
       threats: [],
       message: 'Direct image upload inspected without automatic external link crawling.',
     },
-    virusTotalProvider: {
+    virusTotal: {
       status: 'not_applicable',
       message: 'Private screenshots are never uploaded to VirusTotal.',
     },
+    urlHaus: {
+      status: 'not_applicable',
+      threats: [],
+      message: 'Private screenshots are never uploaded to URLhaus.',
+    },
+    phishTank: {
+      status: 'not_applicable',
+      threats: [],
+      message: 'Private screenshots are never uploaded to PhishTank.',
+    },
+  });
+
+  return buildUnifiedRiskReport({
+    mode: 'screenshot',
+    language,
+    targetPreview,
+    aggregated,
+    geminiData: geminiRes.data,
     extractedText,
   });
 }

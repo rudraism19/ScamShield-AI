@@ -30,7 +30,7 @@ const SIGNAL_RULES: PatternRule[] = [
     label: 'One-Time Passcode (OTP) or PIN Request',
     severity: 'high',
     patterns: [
-      /\b(share|send|confirm|enter|reply with|provide)\b.{0,35}\b(otp|one[- ]time (code|passcode|password)|2fa|pin|cvv|security code)\b/i,
+      /\b(share|send|confirm|verify|enter|reply with|provide)\b.{0,35}\b(otp|one[- ]time (code|passcode|password)|2fa|pin|cvv|security code)\b/i,
       /\b(otp|verification code)\b.{0,30}\b(expire|verify|cancel|refund)\b/i,
     ],
     detail: 'Requests one-time verification codes, card PINs, or CVV security digits.',

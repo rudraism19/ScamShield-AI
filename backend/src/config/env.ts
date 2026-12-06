@@ -20,6 +20,8 @@ const envSchema = z.object({
   GEMINI_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
   SAFE_BROWSING_API_KEY: z.string().optional().default(''),
   VIRUSTOTAL_API_KEY: z.string().optional().default(''),
+  URLHAUS_API_KEY: z.string().optional().default(''),
+  PHISHTANK_API_KEY: z.string().optional().default(''),
   EXTERNAL_API_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 });
 

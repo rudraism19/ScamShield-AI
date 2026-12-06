@@ -85,3 +85,16 @@ export function uploadScreenshotMiddleware(
     next(err);
   });
 }
+
+export function uploadOptionalScreenshotMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  const contentType = (req.headers['content-type'] ?? '').toLowerCase();
+  if (!contentType.includes('multipart/form-data')) {
+    next();
+    return;
+  }
+  uploadScreenshotMiddleware(req, res, next);
+}

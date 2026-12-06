@@ -1,4 +1,4 @@
-export type ScanMode = 'message' | 'url' | 'email' | 'screenshot';
+export type ScanMode = 'message' | 'url' | 'email' | 'screenshot' | 'combined';
 
 export interface HealthResponse {
   success: true;
