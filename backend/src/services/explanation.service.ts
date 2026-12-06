@@ -84,6 +84,43 @@ const WHY_SUSPICIOUS_HI: Record<IndicatorCategory, string> = {
     'मनोवैज्ञानिक दबाव की तकनीकें उपयोगकर्ता की सामान्य सतर्कता को कम करने के लिए उपयोग की जाती हैं।',
 };
 
+const WHY_SUSPICIOUS_HINGLISH: Record<IndicatorCategory, string> = {
+  phishing:
+    'Phishing cues users ko fake link open karne ya sensitive account details submit karne ke liye trick karte hain.',
+  urgency:
+    'Nakli deadline ya account block hone ka darr dikha kar bina verify kiye jaldi action lene ka pressure dala jata hai.',
+  otp_theft:
+    'OTP, card PIN ya CVV share karne se security bypass ho jati hai aur turant unauthorized transaction ho sakta hai.',
+  credential_harvesting:
+    'Password, identity number ya wallet recovery phrase mangna account takeover ki koshish ho sakti hai.',
+  impersonation:
+    'Trusted bank, courier ya company ka naam use karke bharosa jeetne ki koshish ki ja rahi hai.',
+  fake_offer:
+    'Had se zyada attractive ya unrealistic offers aksar payment ya data chori ka trap hote hain.',
+  fake_job:
+    'Fake job scams me bina experience high daily pay, sirf Telegram/WhatsApp chat interview aur registration fee mangna common hai.',
+  advance_fee:
+    'Prize, loan ya job release karne se pehle processing ya deposit fee mangna advance-fee fraud ka clear sign hai.',
+  lottery_scam:
+    'Anjaan lottery ya prize jeetne ke claim aksar fake tax ya release charges wasoolne ke liye kiye jate hain.',
+  fake_scholarship:
+    'Genuine scholarship programs registration fee ya bank login details nahi mangte.',
+  investment_fraud:
+    'Risk-free aur guaranteed high daily returns ka vaada aksar investment scam hota hai.',
+  unrealistic_discount:
+    'Bahut bhari discount claims fake shopping sites ya card-skimming checkouts par le ja sakte hain.',
+  financial_request:
+    'Gift card, crypto ya badle hue bank transfer details se payment mangna irreversible loss ka risk badhata hai.',
+  url_structure:
+    'URL ki suspicious structure (jaise bina HTTPS, IP address ya odd domain) asli destination ko chhupa sakti hai.',
+  reputation:
+    'External threat-intelligence feeds is URL ya domain ko pehle se reported phishing/malware list me dikhate hain.',
+  authentication:
+    'Paste kiye gaye email text se SPF, DKIM aur DMARC signatures cryptographically verify nahi ho sakte.',
+  social_engineering:
+    'Psychological manipulation patterns normal caution ko kam karke turant compliance karwane ki koshish karte hain.',
+};
+
 function buildUncertainNote(
   finding: EvidenceFinding,
   aggregated: AggregatedEvidence,
@@ -94,26 +131,42 @@ function buildUncertainNote(
     .map(([name]) => name);
 
   if (finding.verificationStatus === 'CONFIRMED_THREAT') {
-    return lang === 'hi'
-      ? 'बाहरी थ्रेट फ़ीड द्वारा इसकी पुष्टि हो चुकी है; हालांकि विशिष्ट वेबसाइट सामग्री की लाइव जांच सुरक्षा कारणों से नहीं की गई है।'
-      : 'Threat list membership is confirmed; live webpage contents were intentionally not fetched to avoid unsafe crawling.';
+    if (lang === 'hi') {
+      return 'बाहरी थ्रेट फ़ीड द्वारा इसकी पुष्टि हो चुकी है; हालांकि विशिष्ट वेबसाइट सामग्री की लाइव जांच सुरक्षा कारणों से नहीं की गई है।';
+    }
+    if (lang === 'hinglish') {
+      return 'External threat feed ne isse confirm kiya hai; safety ke liye live destination webpage crawl nahi kiya gaya hai.';
+    }
+    return 'Threat list membership is confirmed; live webpage contents were intentionally not fetched to avoid unsafe crawling.';
   }
 
   if (finding.category === 'url_structure') {
-    return lang === 'hi'
-      ? 'केवल URL की संरचना असामान्य होने से दुर्भावना सिद्ध नहीं होती; यह तभी निश्चित होता है जब प्रतिष्ठा फ़ीड या व्यवहार इसे पुष्ट करें।'
-      : 'Structural URL traits alone do not prove malicious intent without corroborating threat-feed or behavioral evidence.';
+    if (lang === 'hi') {
+      return 'केवल URL की संरचना असामान्य होने से दुर्भावना सिद्ध नहीं होती; यह तभी निश्चित होता है जब प्रतिष्ठा फ़ीड या व्यवहार इसे पुष्ट करें।';
+    }
+    if (lang === 'hinglish') {
+      return 'Sirf suspicious URL structure se malicious intent prove nahi hota jab tak reputation feeds ya content corroborate na karein.';
+    }
+    return 'Structural URL traits alone do not prove malicious intent without corroborating threat-feed or behavioral evidence.';
   }
 
   if (unavailableSources.length > 0) {
-    return lang === 'hi'
-      ? `कुछ बाहरी स्रोत (${unavailableSources.join(', ')}) उपलब्ध न होने के कारण पूर्ण क्रॉस-सत्यापन सीमित रहा।`
-      : `Full external cross-verification is incomplete because ${unavailableSources.join(', ')} did not return results.`;
+    if (lang === 'hi') {
+      return `कुछ बाहरी स्रोत (${unavailableSources.join(', ')}) उपलब्ध न होने के कारण पूर्ण क्रॉस-सत्यापन सीमित रहा।`;
+    }
+    if (lang === 'hinglish') {
+      return `Kuch external sources (${unavailableSources.join(', ')}) available nahi hone ke karan poora cross-verification incomplete raha.`;
+    }
+    return `Full external cross-verification is incomplete because ${unavailableSources.join(', ')} did not return results.`;
   }
 
-  return lang === 'hi'
-    ? 'भाषाई या पैटर्न संकेत संदिग्ध व्यवहार दिखाते हैं, इसलिए प्रेषक की आधिकारिक माध्यम से स्वतंत्र पुष्टि आवश्यक है।'
-    : 'Pattern and semantic indicators highlight elevated risk, so independent confirmation through an official channel remains advisable.';
+  if (lang === 'hi') {
+    return 'भाषाई या पैटर्न संकेत संदिग्ध व्यवहार दिखाते हैं, इसलिए प्रेषक की आधिकारिक माध्यम से स्वतंत्र पुष्टि आवश्यक है।';
+  }
+  if (lang === 'hinglish') {
+    return 'Language aur pattern cues suspicious behavior dikhate hain, isliye official app ya number se independent verification zaroori hai.';
+  }
+  return 'Pattern and semantic indicators highlight elevated risk, so independent confirmation through an official channel remains advisable.';
 }
 
 export function generateExplanations(params: {
@@ -160,12 +213,16 @@ export function generateExplanations(params: {
       whatWasDetected:
         language === 'hi'
           ? `${finding.indicator}: ${finding.description}`
-          : `${finding.indicator} — ${finding.description}`,
+          : language === 'hinglish'
+            ? `${finding.indicator} detected: ${finding.description}`
+            : `${finding.indicator} — ${finding.description}`,
       whereItAppeared: finding.whereAppeared,
       whySuspicious:
         language === 'hi'
           ? WHY_SUSPICIOUS_HI[finding.category]
-          : WHY_SUSPICIOUS_EN[finding.category],
+          : language === 'hinglish'
+            ? WHY_SUSPICIOUS_HINGLISH[finding.category]
+            : WHY_SUSPICIOUS_EN[finding.category],
       supportingEvidence: evidenceList,
       whatRemainsUncertain: buildUncertainNote(finding, aggregated, language),
     };
@@ -189,7 +246,9 @@ export function generateExplanations(params: {
       extraUncertainty.push(
         language === 'hi'
           ? 'ध्यान दें: उपलब्ध स्रोतों के बीच परस्पर विरोधी संकेत मिले हैं, इसलिए परिणाम की स्वतंत्र पुष्टि करें।'
-          : 'Note: Available sources returned partially conflicting signals; verify independently before trusting.'
+          : language === 'hinglish'
+            ? 'Note: Available sources me conflicting signals mile hain, isliye official channel se independently confirm zaroor karein.'
+            : 'Note: Available sources returned partially conflicting signals; verify independently before trusting.'
       );
     }
 
@@ -197,7 +256,9 @@ export function generateExplanations(params: {
       extraUncertainty.push(
         language === 'hi'
           ? `अनिश्चितता: बाहरी स्रोत (${unavailableNames.join(', ')}) इस जांच के दौरान उपलब्ध नहीं थे।`
-          : `Uncertainty note: External source(s) (${unavailableNames.join(', ')}) were unavailable during this scan.`
+          : language === 'hinglish'
+            ? `Uncertainty note: External source(s) (${unavailableNames.join(', ')}) is scan ke dauran available nahi the.`
+            : `Uncertainty note: External source(s) (${unavailableNames.join(', ')}) were unavailable during this scan.`
       );
     }
 
@@ -227,6 +288,33 @@ export function generateExplanations(params: {
     const uncertainty =
       unavailableNames.length > 0
         ? ` अनिश्चितता: ${unavailableNames.join(', ')} उपलब्ध न होने के कारण इस सामग्री को पूरी तरह सुरक्षित नहीं माना जा सकता।`
+        : '';
+
+    return {
+      summary,
+      explanation: `${details}${uncertainty}`,
+      indicatorExplanations,
+    };
+  }
+
+  if (language === 'hinglish') {
+    const categoryText =
+      categories.length > 0 ? categories.join(', ') : 'Koi specific threat category nahi';
+    const summary =
+      detectedFindings.length > 0
+        ? `Risk score ${riskScore}/100 (${riskLevel}) — ${detectedFindings.length} suspicious ya confirmed signal(s) mile (${categoryText}).`
+        : verificationStatus === 'INCONCLUSIVE'
+          ? `External AI ya reputation feeds available nahi hone ke karan check inconclusive raha (Score ${riskScore}/100).`
+          : `Available checks me koi known threat nahi mila (Risk score ${riskScore}/100, ${riskLevel}).`;
+
+    const details =
+      detectedFindings.length > 0
+        ? `Is scan me yeh indicators mile hain: ${detectedFindings.map((f) => f.indicator).join('; ')}.`
+        : 'Deterministic rules ko koi obvious OTP theft, urgency trap, fake offer ya URL anomaly nahi mili.';
+
+    const uncertainty =
+      unavailableNames.length > 0
+        ? ` Uncertainty note: ${unavailableNames.join(', ')} available nahi hone ki wajah se missing data ko safe proof nahi mana ja sakta.`
         : '';
 
     return {

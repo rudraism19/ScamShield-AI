@@ -41,7 +41,12 @@ export async function postAnalyzeImage(req: Request, res: Response): Promise<voi
   const rawContext = typeof req.body?.context === 'string' ? req.body.context.trim() : undefined;
   const rawConsent = req.body?.consent;
   const consent = rawConsent === false || rawConsent === 'false' ? false : true;
-  const language: ExplanationLanguage = req.body?.language === 'hi' ? 'hi' : 'en';
+  const language: ExplanationLanguage =
+    req.body?.language === 'hi'
+      ? 'hi'
+      : req.body?.language === 'hinglish'
+        ? 'hinglish'
+        : 'en';
 
   const report = await analyzeScreenshot({
     file: req.file,

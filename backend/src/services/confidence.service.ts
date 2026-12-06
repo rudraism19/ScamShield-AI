@@ -89,15 +89,25 @@ export function assessConfidence(params: {
           unavailableCount,
           supportingEvidenceCount,
         })
-      : buildEnglishConfidenceExplanation({
-          level,
-          agreement,
-          independentSourcesCount,
-          availableSourcesCount,
-          totalApplicableSources,
-          unavailableCount,
-          supportingEvidenceCount,
-        });
+      : lang === 'hinglish'
+        ? buildHinglishConfidenceExplanation({
+            level,
+            agreement,
+            independentSourcesCount,
+            availableSourcesCount,
+            totalApplicableSources,
+            unavailableCount,
+            supportingEvidenceCount,
+          })
+        : buildEnglishConfidenceExplanation({
+            level,
+            agreement,
+            independentSourcesCount,
+            availableSourcesCount,
+            totalApplicableSources,
+            unavailableCount,
+            supportingEvidenceCount,
+          });
 
   return {
     level,
@@ -159,4 +169,26 @@ function buildHindiConfidenceExplanation(args: {
     return `विश्वसनीयता स्तर ${levelHindi} है क्योंकि ${args.unavailableCount} बाहरी स्रोत उपलब्ध नहीं थे या कॉन्फ़िगर नहीं थे। ${base}`;
   }
   return `उपलब्ध जांच स्रोतों की सहमति और साक्ष्यों के आधार पर विश्वसनीयता स्तर ${levelHindi} है। ${base}`;
+}
+
+function buildHinglishConfidenceExplanation(args: {
+  level: ConfidenceLevel;
+  agreement: ConfidenceAssessment['factors']['agreement'];
+  independentSourcesCount: number;
+  availableSourcesCount: number;
+  totalApplicableSources: number;
+  unavailableCount: number;
+  supportingEvidenceCount: number;
+}): string {
+  const levelLabel =
+    args.level === 'HIGH' ? 'HIGH (Strong)' : args.level === 'MODERATE' ? 'MODERATE (Medium)' : 'LOW';
+  const base = `${args.totalApplicableSources} me se ${args.availableSourcesCount} applicable sources ne response diya (${args.independentSourcesCount} independent verification groups, ${args.supportingEvidenceCount} supporting evidence items).`;
+
+  if (args.agreement === 'CONFLICTING') {
+    return `Confidence level ${levelLabel} hai kyunki available sources me alag-alag signals mile hain. ${base}`;
+  }
+  if (args.unavailableCount > 0) {
+    return `Confidence level ${levelLabel} hai kyunki ${args.unavailableCount} external source(s) is scan me available ya configured nahi the. ${base}`;
+  }
+  return `Available inspection sources ke agreement aur supporting evidence ke basis par confidence level ${levelLabel} hai. ${base}`;
 }

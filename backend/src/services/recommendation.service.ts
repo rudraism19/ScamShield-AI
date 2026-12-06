@@ -86,6 +86,46 @@ const ACTIONS_HI = {
   ],
 };
 
+const ACTIONS_HINGLISH = {
+  phishing: [
+    'Suspicious link par click bilkul mat karein aur anjaan page par koi form submit na karein.',
+    'Unverified links se khulne wale pages par username, password ya personal details enter na karein.',
+    'Hamesha official website khud browser me type karein ya official mobile app se verify karein.',
+  ],
+  otpTheft: [
+    'Apna OTP, card PIN ya CVV kisi ke sath share mat karein — genuine banks ya support team kabhi OTP nahi mangte.',
+    'Agar aapne galti se OTP ya PIN share kar diya hai, toh turant bank ke official helpline par call karke card/account block karwayein.',
+  ],
+  credentialHarvesting: [
+    'Agar aapne suspicious page par password dala hai, toh turant official site par jaakar password change karein aur active sessions logout karein.',
+    'Apne important accounts par app-based ya hardware MFA (Multi-Factor Authentication) ON karein.',
+  ],
+  financialFraud: [
+    'Koi bhi aur payment, UPI/bank transfer, gift card ya crypto bhejna turant rok dein.',
+    'Agar India me financial fraud hua hai, toh turant National Cyber Crime Helpline number 1930 par call karein aur https://cybercrime.gov.in par complaint register karein.',
+    'Official channels se apne bank ya payment provider ko contact karke transaction freeze ya dispute request karein.',
+    'Transaction ID, UTR reference number, sender account aur chat screenshots safe saboot ke roop me preserve karein.',
+  ],
+  fakeJob: [
+    'Identity documents ya resume share karne se pehle company ki official careers website par job offer zaroor verify karein.',
+    'Job ke liye kabhi bhi registration, training, ya equipment deposit fee pehle pay na karein.',
+  ],
+  malware: [
+    'Is URL se koi bhi file, APK ya script download ya install na karein.',
+    'Agar file pehle hi download ya open ho chuki hai, toh turant trusted antivirus scan chalayein aur sensitive accounts disconnect karein.',
+  ],
+  brandImpersonation: [
+    'Sirf display name par bharosa na karein; sender ka actual email domain aur website domain carefully match karein.',
+  ],
+  inconclusive: [
+    'Ek ya zyada external sources available na hone ki wajah se is content ko lekar extra caution rakhein.',
+    'Action lene se pehle official phone number ya verified portal se independently confirm karein.',
+  ],
+  lowRisk: [
+    'Abhi koi immediate threat signal nahi mila hai, phir bhi sensitive data share karte samay normal savdhani rakhein.',
+  ],
+};
+
 export function generateRecommendations(params: {
   categories: ThreatCategory[];
   riskLevel: RiskLevel;
@@ -94,7 +134,8 @@ export function generateRecommendations(params: {
   language: ExplanationLanguage;
 }): string[] {
   const { categories, riskLevel, verificationStatus, language } = params;
-  const pack = language === 'hi' ? ACTIONS_HI : ACTIONS_EN;
+  const pack =
+    language === 'hi' ? ACTIONS_HI : language === 'hinglish' ? ACTIONS_HINGLISH : ACTIONS_EN;
   const recommendations = new Set<string>();
 
   const hasCategory = (cat: ThreatCategory) => categories.includes(cat);

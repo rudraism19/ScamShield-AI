@@ -50,7 +50,7 @@ export const unifiedReportSchema = z.object({
   success: z.literal(true),
   scanId: z.string().min(1),
   mode: z.enum(['message', 'url', 'email', 'screenshot', 'combined']),
-  language: z.enum(['en', 'hi']),
+  language: z.enum(['en', 'hi', 'hinglish']),
   analyzedAt: z.string().min(1),
   targetPreview: z.string(),
   riskScore: z.number().int().min(0).max(100),

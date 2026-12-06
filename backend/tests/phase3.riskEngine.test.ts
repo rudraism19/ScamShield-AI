@@ -166,11 +166,50 @@ describe('Phase 3 Intelligent Risk Engine & Explainable AI', () => {
       }
     );
     expect(hiReport.riskScore).toBe(report.riskScore);
+    expect(hiReport.riskLevel).toBe(report.riskLevel);
+    expect(hiReport.verificationStatus).toBe(report.verificationStatus);
     expect(hiReport.categories).toEqual(report.categories);
+    expect(hiReport.indicators.map((i) => i.indicator)).toEqual(
+      report.indicators.map((i) => i.indicator)
+    );
     expect(hiReport.recommendations.some((r) => r.includes('1930') && r.includes('cybercrime.gov.in'))).toBe(
       true
     );
     expect(hiReport.explanation).toMatch(/[\u0900-\u097F]/);
+
+    // Also verify Hinglish preserves score, level, categories, verificationStatus, and machine-readable indicators
+    const hinglishReport = await analyzeMessage(
+      {
+        message:
+          'Congratulations! Remote data entry clerk job paying $450/day with no experience required. Message our HR manager on Telegram and pay a $95 refundable deposit fee immediately.',
+        language: 'hinglish',
+      },
+      {
+        analyzeText: async () => ({
+          data: null,
+          provider: {
+            status: 'unavailable',
+            model: 'gemini-3.5-flash-lite',
+            message: 'GEMINI_API_KEY missing.',
+          },
+        }),
+      }
+    );
+    expect(hinglishReport.language).toBe('hinglish');
+    expect(hinglishReport.riskScore).toBe(report.riskScore);
+    expect(hinglishReport.riskLevel).toBe(report.riskLevel);
+    expect(hinglishReport.verificationStatus).toBe(report.verificationStatus);
+    expect(hinglishReport.categories).toEqual(report.categories);
+    expect(hinglishReport.indicators.map((i) => i.indicator)).toEqual(
+      report.indicators.map((i) => i.indicator)
+    );
+    expect(hinglishReport.evidence).toEqual(report.evidence);
+    expect(
+      hinglishReport.recommendations.some(
+        (r) => r.includes('1930') && r.includes('cybercrime.gov.in')
+      )
+    ).toBe(true);
+    expect(hinglishReport.explanation.toLowerCase()).toContain('scan');
   });
 
   it('scores legitimate messages as LOW (0) while keeping confidence independent from riskScore', async () => {

@@ -2,6 +2,7 @@ import { GoogleGenAI, Type, type Schema } from '@google/genai';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import type {
+  ExplanationLanguage,
   GeminiProviderSummary,
   GeminiStructuredOutput,
 } from '../types/analysis.types.js';
@@ -318,12 +319,14 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
     kind: 'message' | 'url' | 'email' | 'combined';
     untrustedContent: string;
     verifiedContext?: Record<string, unknown>;
-    language?: 'en' | 'hi';
+    language?: ExplanationLanguage;
   }): Promise<GeminiExecutionResult> {
     const langInstruction =
       params.language === 'hi'
         ? 'LANGUAGE REQUIREMENT: Write "summary", "explanation", "detectedTactics[].detail", and "recommendations" in clear, natural Hindi (Devanagari script). Keep "classification", "detectedTactics[].category", and verbatim "evidenceQuotes" in their exact original text/codes.'
-        : 'LANGUAGE REQUIREMENT: Write natural-language explanation fields in clear English.';
+        : params.language === 'hinglish'
+          ? 'LANGUAGE REQUIREMENT: Write "summary", "explanation", "detectedTactics[].detail", and "recommendations" in clear, natural conversational Hinglish (simple Hindi-English mix written in Latin/Roman letters, e.g. "Yeh link fake lag raha hai, OTP bilkul share mat karo"). Keep "classification", "detectedTactics[].category", and verbatim "evidenceQuotes" in their exact original text/codes.'
+          : 'LANGUAGE REQUIREMENT: Write natural-language explanation fields in clear English.';
 
     const prompt = [
       `Analyze the following ${params.kind} submission for scam, phishing, fake offer, and social-engineering threats.`,
@@ -343,13 +346,15 @@ export function createGeminiService(deps: GeminiServiceDeps = {}) {
     buffer: Buffer;
     mimeType: 'image/png' | 'image/jpeg' | 'image/webp';
     context?: string;
-    language?: 'en' | 'hi';
+    language?: ExplanationLanguage;
   }): Promise<GeminiExecutionResult> {
     const base64Data = params.buffer.toString('base64');
     const langInstruction =
       params.language === 'hi'
         ? 'LANGUAGE REQUIREMENT: Keep "extractedText" and "evidenceQuotes" verbatim as visible in the image, and write "summary", "explanation", "detectedTactics[].detail", and "recommendations" in clear, natural Hindi (Devanagari script).'
-        : 'LANGUAGE REQUIREMENT: Write natural-language explanation fields in clear English.';
+        : params.language === 'hinglish'
+          ? 'LANGUAGE REQUIREMENT: Keep "extractedText" and "evidenceQuotes" verbatim as visible in the image, and write "summary", "explanation", "detectedTactics[].detail", and "recommendations" in clear, natural conversational Hinglish (Hindi-English mix in Roman/Latin letters).'
+          : 'LANGUAGE REQUIREMENT: Write natural-language explanation fields in clear English.';
 
     const prompt = [
       'Inspect this untrusted screenshot image. First transcribe visible text into extractedText, then identify phishing, scareware, fake offers, impersonation, OTP theft, or social-engineering tactics strictly from what is visible.',

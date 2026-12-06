@@ -29,7 +29,7 @@ export const emailAnalysisSchema = z
     subject: z.string().trim().max(400).optional(),
     body: z.string().trim().max(25000).optional(),
     rawEmail: z.string().trim().max(50000).optional(),
-    language: z.enum(['en', 'hi']).optional().default('en'),
+    language: z.enum(['en', 'hi', 'hinglish']).optional().default('en'),
   })
   .superRefine((data, ctx) => {
     if (data.rawEmail) {

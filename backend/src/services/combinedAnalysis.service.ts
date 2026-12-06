@@ -48,7 +48,7 @@ export const combinedAnalysisSchema = z.object({
     .optional(),
   context: z.string().trim().max(500).optional(),
   enableVirusTotal: z.boolean().optional().default(true),
-  language: z.enum(['en', 'hi']).optional().default('en'),
+  language: z.enum(['en', 'hi', 'hinglish']).optional().default('en'),
 });
 
 export type CombinedAnalysisInput = z.infer<typeof combinedAnalysisSchema> & {

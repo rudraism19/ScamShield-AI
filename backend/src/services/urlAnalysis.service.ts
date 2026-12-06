@@ -27,7 +27,7 @@ export const urlAnalysisSchema = z.object({
     .max(2048, 'URL exceeds maximum supported length'),
   context: z.string().trim().max(500).optional(),
   enableVirusTotal: z.boolean().optional().default(true),
-  language: z.enum(['en', 'hi']).optional().default('en'),
+  language: z.enum(['en', 'hi', 'hinglish']).optional().default('en'),
 });
 
 export type UrlAnalysisInput = z.infer<typeof urlAnalysisSchema>;

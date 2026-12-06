@@ -35,7 +35,7 @@ export const messageAnalysisSchema = z
       .max(5000, 'Message cannot exceed 5000 characters')
       .optional(),
     channel: z.string().trim().max(80).optional(),
-    language: z.enum(['en', 'hi']).optional().default('en'),
+    language: z.enum(['en', 'hi', 'hinglish']).optional().default('en'),
   })
   .refine((data) => Boolean(data.message || data.content), {
     message: 'Message text is required',

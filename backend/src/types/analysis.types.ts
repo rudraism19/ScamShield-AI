@@ -1,6 +1,6 @@
 import type { ScanMode } from './api.types.js';
 
-export type ExplanationLanguage = 'en' | 'hi';
+export type ExplanationLanguage = 'en' | 'hi' | 'hinglish';
 
 export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
 
