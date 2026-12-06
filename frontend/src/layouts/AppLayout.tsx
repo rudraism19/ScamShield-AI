@@ -2,11 +2,14 @@ import { useState } from 'react';
 import {
   Activity,
   FileSearch,
+  Flag,
   History,
   Home,
   Image,
+  Layers,
   LayoutDashboard,
   Link2,
+  Lock,
   Mail,
   Menu,
   MessageSquareWarning,
@@ -25,7 +28,9 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/scanner', label: 'Universal Scanner', icon: ScanSearch },
   { to: '/results', label: 'Threat Results', icon: FileSearch },
-  { to: '/history', label: 'Scan History', icon: History },
+  { to: '/history', label: 'Local History', icon: History },
+  { to: '/community-report', label: 'Report URL', icon: Flag },
+  { to: '/privacy', label: 'Privacy Center', icon: Lock },
 ];
 
 const QUICK_VECTORS = [
@@ -33,24 +38,33 @@ const QUICK_VECTORS = [
   { to: '/scanner?mode=url', label: 'URL Scanner', icon: Link2 },
   { to: '/scanner?mode=email', label: 'Email Scanner', icon: Mail },
   { to: '/scanner?mode=screenshot', label: 'Screenshot Scanner', icon: Image },
+  { to: '/scanner?mode=combined', label: 'Combined Scanner', icon: Layers },
 ];
 
 const ROUTE_HEADERS: Record<string, { title: string; subtitle: string }> = {
   '/dashboard': {
     title: 'Security Overview',
-    subtitle: 'Mock threat telemetry and quick inspection entry points',
+    subtitle: 'Browser-local threat telemetry and quick inspection entry points',
   },
   '/scanner': {
     title: 'Universal Scanner',
-    subtitle: 'Analyze suspicious messages, URLs, emails, and screenshots',
+    subtitle: 'Analyze suspicious messages, URLs, emails, screenshots, and combined clues',
   },
   '/results': {
     title: 'Threat Analysis Report',
-    subtitle: 'Structured risk breakdown, indicators, evidence, and guidance',
+    subtitle: 'Structured risk breakdown, evidence, multilingual explanations, and PDF export',
   },
   '/history': {
-    title: 'Scan History',
-    subtitle: 'Searchable inspection archive (Phase 1 demonstration dataset)',
+    title: 'Local Scan History',
+    subtitle: 'Search, filter, sort, export PDFs, and manage redacted browser-local records',
+  },
+  '/community-report': {
+    title: 'Anonymous URL Reporting',
+    subtitle: 'Log unverified suspicious links strictly inside your local browser storage',
+  },
+  '/privacy': {
+    title: 'Privacy Center',
+    subtitle: 'Zero-login disclosure, third-party API transparency, preferences, and local data deletion',
   },
 };
 
@@ -139,14 +153,15 @@ export function AppLayout() {
       <div className="space-y-3 pt-6">
         <div className="rounded-xl border border-slate-800/90 bg-navy-950/75 p-3.5 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-slate-200">Phase 3 Risk Engine</span>
-            <span className="rounded bg-blue-500/20 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
-              LIVE AI
+            <span className="font-semibold text-slate-200">Zero-Login Privacy</span>
+            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+              LOCAL ONLY
             </span>
           </div>
           <p className="mt-1.5 leading-relaxed text-slate-400">
-            Universal Scanner runs Phase 3 risk scoring and explainable AI. Dashboard metrics remain
-            mock until Phase 4.
+            Scan summaries stay inside browser{' '}
+            <code className="font-mono text-[11px] text-cyan-300">localStorage</code>; messages,
+            OTPs, passwords, and images are never persisted.
           </p>
         </div>
 

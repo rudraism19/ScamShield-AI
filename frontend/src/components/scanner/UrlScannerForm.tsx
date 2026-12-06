@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link2, Loader2, RotateCcw, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { useScanStore } from '@/hooks/useScanStore';
 import type { UrlScanInput } from '@/types/scan.types';
 import { validateUrlFields } from '@/utils/validators';
 
@@ -13,10 +14,17 @@ interface UrlScannerFormProps {
 }
 
 export function UrlScannerForm({ isSubmitting, onSubmit }: UrlScannerFormProps) {
+  const { preferences } = useScanStore();
   const [url, setUrl] = useState('');
   const [context, setContext] = useState('');
-  const [enableVirusTotal, setEnableVirusTotal] = useState(true);
+  const [enableVirusTotal, setEnableVirusTotal] = useState(
+    preferences.enableVirusTotalByDefault
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setEnableVirusTotal(preferences.enableVirusTotalByDefault);
+  }, [preferences.enableVirusTotalByDefault]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();

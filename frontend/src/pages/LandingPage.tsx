@@ -84,7 +84,7 @@ const PRIVACY_GUARDS = [
   {
     title: 'Zero Client-Side Secret Exposure',
     description:
-      'All future AI and threat intelligence API keys remain strictly isolated on the server backend.',
+      'All AI and threat intelligence API keys remain strictly isolated on the server backend.',
     icon: Lock,
   },
   {
@@ -129,22 +129,22 @@ export function LandingPage() {
                   </Link>
                 </Button>
                 <Button variant="outline" size="lg" asChild>
-                  <Link to="/dashboard">View Workspace Demo</Link>
+                  <Link to="/dashboard">Open Local Dashboard</Link>
                 </Button>
               </div>
 
               <div className="grid grid-cols-3 gap-4 border-t border-slate-800/80 pt-6 max-w-lg">
                 <div>
-                  <p className="font-mono text-xl font-bold text-white">4 Modes</p>
-                  <p className="text-xs text-slate-400">Message, URL, Email, Image</p>
+                  <p className="font-mono text-xl font-bold text-white">5 Modes</p>
+                  <p className="text-xs text-slate-400">Message, URL, Email, Image, Combined</p>
                 </div>
                 <div>
                   <p className="font-mono text-xl font-bold text-cyan-400">0–100</p>
                   <p className="text-xs text-slate-400">Explainable Risk Score</p>
                 </div>
                 <div>
-                  <p className="font-mono text-xl font-bold text-emerald-400">Phase 1</p>
-                  <p className="text-xs text-slate-400">UI & API Foundation</p>
+                  <p className="font-mono text-xl font-bold text-emerald-400">Zero Login</p>
+                  <p className="text-xs text-slate-400">Browser-Local History</p>
                 </div>
               </div>
             </div>
@@ -325,15 +325,20 @@ export function LandingPage() {
               </h2>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
                 Security tools must never become attack surfaces themselves. ScamShield AI isolates
-                API credentials server-side, enforces strict payload validation, and keeps Phase 1
-                demonstration data completely client-contained.
+                API credentials server-side, enforces strict payload validation, and keeps all
+                saved scan history sanitized and client-contained with zero user accounts.
               </p>
-              <Button asChild>
-                <Link to="/scanner">
-                  Launch Universal Scanner
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild>
+                  <Link to="/scanner">
+                    Launch Universal Scanner
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild>
+                  <Link to="/privacy">Privacy Center</Link>
+                </Button>
+              </div>
             </div>
 
             <div className="lg:col-span-7 grid grid-cols-1 gap-4">

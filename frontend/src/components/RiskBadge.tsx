@@ -1,24 +1,24 @@
 import { AlertOctagon, AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
-import type { RiskCategory } from '@/types/scan.types';
+import type { RiskLevel } from '@/types/scan.types';
 import { cn } from '@/utils/cn';
-import { RISK_CATEGORY_STYLES } from '@/utils/riskStyles';
+import { RISK_LEVEL_STYLES } from '@/utils/riskStyles';
 
 interface RiskBadgeProps {
-  category: RiskCategory;
+  riskLevel: RiskLevel;
   score?: number;
   className?: string;
 }
 
-const CATEGORY_ICONS = {
-  Safe: CheckCircle2,
-  Warning: AlertTriangle,
-  'High Risk': ShieldAlert,
-  Critical: AlertOctagon,
+const LEVEL_ICONS = {
+  LOW: CheckCircle2,
+  MODERATE: AlertTriangle,
+  HIGH: ShieldAlert,
+  CRITICAL: AlertOctagon,
 } as const;
 
-export function RiskBadge({ category, score, className }: RiskBadgeProps) {
-  const styles = RISK_CATEGORY_STYLES[category];
-  const Icon = CATEGORY_ICONS[category];
+export function RiskBadge({ riskLevel, score, className }: RiskBadgeProps) {
+  const styles = RISK_LEVEL_STYLES[riskLevel];
+  const Icon = LEVEL_ICONS[riskLevel];
 
   return (
     <span
@@ -29,7 +29,7 @@ export function RiskBadge({ category, score, className }: RiskBadgeProps) {
       )}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
-      <span>{category}</span>
+      <span>{riskLevel}</span>
       {typeof score === 'number' && (
         <span className="font-mono tabular-nums opacity-85">({score})</span>
       )}

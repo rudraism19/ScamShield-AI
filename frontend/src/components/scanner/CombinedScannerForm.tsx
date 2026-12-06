@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { useScanStore } from '@/hooks/useScanStore';
 import type { CombinedScanInput } from '@/types/scan.types';
 import { validateUrlFields } from '@/utils/validators';
 
@@ -13,6 +14,7 @@ interface CombinedScannerFormProps {
 }
 
 export function CombinedScannerForm({ isSubmitting, onSubmit }: CombinedScannerFormProps) {
+  const { preferences } = useScanStore();
   const [message, setMessage] = useState('');
   const [url, setUrl] = useState('');
   const [sender, setSender] = useState('');
@@ -56,7 +58,7 @@ export function CombinedScannerForm({ isSubmitting, onSubmit }: CombinedScannerF
             body: body.trim() || undefined,
           }
         : undefined,
-      enableVirusTotal: true,
+      enableVirusTotal: preferences.enableVirusTotalByDefault,
     });
   }
 

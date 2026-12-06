@@ -1,10 +1,14 @@
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Cpu,
+  Download,
   FileText,
+  Flag,
   Globe,
+  HardDrive,
   HelpCircle,
   Info,
   Languages,
@@ -16,8 +20,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { DemoDataBanner } from '@/components/DemoDataBanner';
-import { RiskBadge } from '@/components/RiskBadge';
 import { RiskGauge } from '@/components/RiskGauge';
 import { ScanTypeBadge } from '@/components/ScanTypeBadge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -35,15 +37,20 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useScanStore } from '@/hooks/useScanStore';
-import type { LiveAnalysisReport, ScanResult, SourceStatusEntry } from '@/types/scan.types';
+import { downloadScanPdf } from '@/services/pdfReportService';
+import type {
+  AnyDisplayReport,
+  ExplanationLanguage,
+  LiveAnalysisReport,
+  SourceStatusEntry,
+} from '@/types/scan.types';
 import { cn } from '@/utils/cn';
 import { formatDateTime } from '@/utils/formatters';
+import { formatLanguageLabel, LANGUAGE_OPTIONS, localizeReportView } from '@/utils/localization';
 import {
   FINDING_STATUS_META,
-  RISK_CATEGORY_STYLES,
   RISK_LEVEL_STYLES,
   SEVERITY_STYLES,
-  STATUS_STYLES,
   VERIFICATION_STATUS_META,
 } from '@/utils/riskStyles';
 
@@ -67,7 +74,7 @@ function getProviderBadgeVariant(
   }
 }
 
-const SOURCE_DISPLAY_NAMES: Record<keyof LiveAnalysisReport['sourceStatuses'], string> = {
+const SOURCE_DISPLAY_NAMES: Record<keyof AnyDisplayReport['sourceStatuses'], string> = {
   deterministic: 'Deterministic Rules',
   gemini: 'Google Gemini AI',
   safeBrowsing: 'Safe Browsing v5',
@@ -76,12 +83,50 @@ const SOURCE_DISPLAY_NAMES: Record<keyof LiveAnalysisReport['sourceStatuses'], s
   phishTank: 'PhishTank',
 };
 
-function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
+function isLiveSessionReport(report: AnyDisplayReport): report is LiveAnalysisReport {
+  return 'targetPreview' in report;
+}
+
+function ReportDetailsView({
+  report,
+  displayLanguage,
+  onLanguageChange,
+}: {
+  report: AnyDisplayReport;
+  displayLanguage: ExplanationLanguage;
+  onLanguageChange: (lang: ExplanationLanguage) => void;
+}) {
   const riskStyle = RISK_LEVEL_STYLES[report.riskLevel];
   const verifMeta = VERIFICATION_STATUS_META[report.verificationStatus];
   const sourceEntries = Object.entries(report.sourceStatuses) as Array<
-    [keyof LiveAnalysisReport['sourceStatuses'], SourceStatusEntry]
+    [keyof AnyDisplayReport['sourceStatuses'], SourceStatusEntry]
   >;
+
+  const localized = localizeReportView(report, displayLanguage);
+  const isLive = isLiveSessionReport(report);
+  const urlMeta = isLive
+    ? report.urlDetails
+      ? {
+          hostname: report.urlDetails.hostname,
+          protocol: report.urlDetails.protocol,
+          tld: report.urlDetails.tld,
+          isPublicRoutable: report.urlDetails.isPublicRoutable,
+          suspiciousCharacteristics: report.urlDetails.suspiciousCharacteristics,
+          reportableUrl: report.urlDetails.normalizedUrl,
+        }
+      : null
+    : report.urlMetadata
+      ? {
+          hostname: report.urlMetadata.hostname,
+          protocol: report.urlMetadata.protocol,
+          tld: report.urlMetadata.tld,
+          isPublicRoutable: report.urlMetadata.isPublicRoutable,
+          suspiciousCharacteristics: report.urlMetadata.suspiciousCharacteristics,
+          reportableUrl: report.urlMetadata.sanitizedLocation,
+        }
+      : null;
+
+  const emailMeta = isLive ? report.emailDetails ?? null : report.emailMetadata ?? null;
 
   return (
     <div className="space-y-6">
@@ -90,22 +135,51 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-500/30 bg-blue-500/[0.08] px-4 py-3 text-xs sm:text-sm text-slate-200"
       >
         <div className="flex items-start gap-3">
-          <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
+          {isLive ? (
+            <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
+          ) : (
+            <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
+          )}
           <div className="leading-relaxed">
-            <span className="font-semibold text-cyan-300">Phase 3 Intelligent Risk Engine</span>
+            <span className="font-semibold text-cyan-300">
+              {isLive
+                ? 'Active Session Risk Report'
+                : 'Saved Browser-Local Risk Report (Sensitive Content Redacted)'}
+            </span>
             <span className="mx-1.5 text-slate-500">•</span>
             <span>
-              Evidence-based deterministic scoring and explainable multi-source verification.
+              {isLive
+                ? 'Sanitized metadata saved to browser localStorage; sensitive raw inputs remain only in active tab memory.'
+                : 'Loaded from browser localStorage. Original messages, OTPs, passwords, and screenshots were intentionally excluded.'}
             </span>
           </div>
         </div>
-        <Badge variant="default" className="shrink-0">
-          <Languages className="h-3 w-3" />
-          {report.language === 'hi' ? 'हिन्दी (Hindi)' : 'English'}
-        </Badge>
+
+        <div
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-navy-950/90 p-1 shrink-0"
+          role="group"
+          aria-label="Switch explanation display language"
+        >
+          <Languages className="ml-1.5 mr-0.5 h-3.5 w-3.5 text-cyan-400" />
+          {LANGUAGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onLanguageChange(opt.value)}
+              className={cn(
+                'rounded px-2 py-1 text-xs font-medium transition-colors',
+                displayLanguage === opt.value
+                  ? 'bg-blue-600/85 text-white'
+                  : 'text-slate-400 hover:text-white'
+              )}
+            >
+              {opt.shortLabel}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* 1, 2, 3, 4: Prominent Risk Score, Risk Level, Confidence, Threat Categories, Verification Status */}
+      {/* Prominent Risk Score, Level, Confidence, Categories & Verification Status */}
       <Card className={cn('overflow-hidden', riskStyle.borderClass)}>
         <CardContent className="p-6">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
@@ -139,13 +213,13 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
                   >
                     {verifMeta.label}
                   </span>
+                  <Badge variant="default">{formatLanguageLabel(displayLanguage)}</Badge>
                 </div>
                 <span className="text-xs text-slate-400">
                   Analyzed {formatDateTime(report.analyzedAt)}
                 </span>
               </div>
 
-              {/* Threat Categories & Confidence Indicator */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="rounded-xl border border-slate-800/80 bg-navy-950/75 p-4 space-y-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -184,26 +258,37 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    {report.confidence.explanation}
+                    {localized.confidenceExplanation}
                   </p>
                 </div>
               </div>
 
               <div className="rounded-xl border border-slate-800/80 bg-navy-950/80 p-4 space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Analyzed Target
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    {isLive ? 'Analyzed Target' : 'Redacted Target Summary'}
+                  </p>
+                  {urlMeta && urlMeta.isPublicRoutable && (
+                    <Link
+                      to={`/community-report?url=${encodeURIComponent(urlMeta.reportableUrl)}`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-cyan-300 hover:text-cyan-200"
+                    >
+                      <Flag className="h-3 w-3" />
+                      Report Suspicious URL Locally
+                    </Link>
+                  )}
+                </div>
                 <p className="break-all font-mono text-xs sm:text-sm text-slate-200">
-                  {report.targetPreview}
+                  {isLive ? report.targetPreview : report.redactedTargetLabel}
                 </p>
-                <p className="pt-1 text-xs sm:text-sm text-slate-300">{report.summary}</p>
+                <p className="pt-1 text-xs sm:text-sm text-slate-300">{localized.summary}</p>
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Score Breakdown & Methodology */}
+      {/* Score Breakdown */}
       {report.scoreBreakdown.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
@@ -230,10 +315,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
                     +{item.points} / {item.maxWeight} max
                   </span>
                 </div>
-                <Progress
-                  value={(item.points / item.maxWeight) * 100}
-                  className="h-1.5"
-                />
+                <Progress value={(item.points / item.maxWeight) * 100} className="h-1.5" />
                 <p className="text-[11px] text-slate-400">
                   Signals: {item.matchedIndicators.join(', ')}
                 </p>
@@ -243,7 +325,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         </Card>
       )}
 
-      {/* 9. Source Verification Status */}
+      {/* Source Verification Status */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
@@ -291,8 +373,8 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         </CardContent>
       </Card>
 
-      {/* URL & Email Inspection Details */}
-      {report.urlDetails && (
+      {/* URL & Email Inspection Metadata */}
+      {urlMeta && (
         <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
@@ -308,17 +390,15 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Hostname
               </p>
-              <p className="mt-1 break-all font-mono text-xs text-white">
-                {report.urlDetails.hostname}
-              </p>
+              <p className="mt-1 break-all font-mono text-xs text-white">{urlMeta.hostname}</p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-navy-950/70 p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Protocol / TLD
               </p>
               <p className="mt-1 font-mono text-xs text-white">
-                {report.urlDetails.protocol.replace(':', '').toUpperCase()} /{' '}
-                {report.urlDetails.tld ? `.${report.urlDetails.tld}` : 'none'}
+                {urlMeta.protocol.replace(':', '').toUpperCase()} /{' '}
+                {urlMeta.tld ? `.${urlMeta.tld}` : 'none'}
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-navy-950/70 p-3.5">
@@ -326,7 +406,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
                 Routable Public Host
               </p>
               <p className="mt-1 text-xs font-medium text-white">
-                {report.urlDetails.isPublicRoutable ? 'Yes (Public Host)' : 'No (Private / Local)'}
+                {urlMeta.isPublicRoutable ? 'Yes (Public Host)' : 'No (Private / Local)'}
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-navy-950/70 p-3.5">
@@ -334,8 +414,8 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
                 Structural Traits
               </p>
               <p className="mt-1 text-xs text-slate-200">
-                {report.urlDetails.suspiciousCharacteristics.length > 0
-                  ? `${report.urlDetails.suspiciousCharacteristics.length} characteristic(s)`
+                {urlMeta.suspiciousCharacteristics.length > 0
+                  ? `${urlMeta.suspiciousCharacteristics.length} characteristic(s)`
                   : 'None flagged'}
               </p>
             </div>
@@ -343,12 +423,12 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         </Card>
       )}
 
-      {report.emailDetails && (
+      {emailMeta && (
         <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <MailCheck className="h-5 w-5 text-cyan-400" />
-              <CardTitle>Email Header &amp; Impersonation Checks</CardTitle>
+              <CardTitle>Email Domain &amp; Header Checks</CardTitle>
             </div>
             <CardDescription>
               SPF, DKIM, and DMARC cannot be verified cryptographically from pasted text
@@ -360,7 +440,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
                 Sender Domain
               </p>
               <p className="mt-1 break-all font-mono text-xs text-white">
-                {report.emailDetails.senderDomain}
+                {emailMeta.senderDomain}
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-navy-950/70 p-3.5">
@@ -370,10 +450,10 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
               <p
                 className={cn(
                   'mt-1 text-xs font-semibold',
-                  report.emailDetails.displayNameMismatch ? 'text-red-400' : 'text-emerald-400'
+                  emailMeta.displayNameMismatch ? 'text-red-400' : 'text-emerald-400'
                 )}
               >
-                {report.emailDetails.displayNameMismatch ? 'Mismatch Detected' : 'None Observed'}
+                {emailMeta.displayNameMismatch ? 'Mismatch Detected' : 'None Observed'}
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-navy-950/70 p-3.5">
@@ -383,14 +463,10 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
               <p
                 className={cn(
                   'mt-1 text-xs font-semibold',
-                  report.emailDetails.replyToMismatch ? 'text-red-400' : 'text-slate-300'
+                  emailMeta.replyToMismatch ? 'text-red-400' : 'text-slate-300'
                 )}
               >
-                {report.emailDetails.replyToAddress
-                  ? report.emailDetails.replyToMismatch
-                    ? 'Mismatch Detected'
-                    : 'Matches Sender Domain'
-                  : 'Not Provided'}
+                {emailMeta.replyToMismatch ? 'Mismatch Detected' : 'No Mismatch Flagged'}
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-navy-950/70 p-3.5">
@@ -405,12 +481,15 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         </Card>
       )}
 
-      {report.extractedText !== undefined && (
+      {isLive && report.extractedText !== undefined && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Extracted Visible Screenshot Text</CardTitle>
+            <CardTitle className="text-base">
+              Extracted Visible Screenshot Text (In-Memory Only)
+            </CardTitle>
             <CardDescription>
-              Text transcribed in-memory from the uploaded screenshot
+              Displayed only during this active tab session and never stored in browser
+              localStorage
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -427,7 +506,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         </Card>
       )}
 
-      {/* 5 & 6: Visual Differentiation of Confirmed Threats vs Suspicious Indicators & Evidence Cards */}
+      {/* Indicators & Evidence Cards */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader>
@@ -496,7 +575,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
               <CardTitle>Evidence Cards</CardTitle>
             </div>
             <CardDescription>
-              Extracted artifacts, verbatim phrases, and threat-feed records
+              Machine-readable artifacts and threat-feed records
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -525,8 +604,8 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         </Card>
       </div>
 
-      {/* 7. Per-Indicator Explainable AI Breakdown */}
-      {report.indicatorExplanations.length > 0 && (
+      {/* Explainable AI Indicator Breakdown */}
+      {localized.indicatorExplanations.length > 0 && (
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -539,7 +618,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {report.indicatorExplanations.map((exp) => {
+            {localized.indicatorExplanations.map((exp) => {
               const statusMeta = FINDING_STATUS_META[exp.verificationStatus];
               return (
                 <div
@@ -592,7 +671,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
         </Card>
       )}
 
-      {/* 7 & 8: Overall Explanation & Context-Specific Recommendations */}
+      {/* Narrative & Safety Actions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-6">
           <CardHeader>
@@ -601,11 +680,13 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
               <CardTitle>Simple Explanation</CardTitle>
             </div>
             <CardDescription>
-              Clear, evidence-based summary ({report.language === 'hi' ? 'हिन्दी' : 'English'})
+              {localized.translatedFromOriginal
+                ? `Explained in ${formatLanguageLabel(displayLanguage)} (classifications and evidence unchanged)`
+                : `Clear evidence-based summary (${formatLanguageLabel(displayLanguage)})`}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-slate-200 leading-relaxed">{report.explanation}</p>
+            <p className="text-sm text-slate-200 leading-relaxed">{localized.explanation}</p>
           </CardContent>
         </Card>
 
@@ -615,11 +696,13 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
               <ShieldCheck className="h-5 w-5 text-emerald-400" />
               <CardTitle>Recommended Safety Actions</CardTitle>
             </div>
-            <CardDescription>Context-specific steps tailored to the detected risks</CardDescription>
+            <CardDescription>
+              Context-specific steps tailored to the detected risks ({formatLanguageLabel(displayLanguage)})
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="space-y-3">
-              {report.recommendations.map((step, index) => (
+              {localized.recommendations.map((step, index) => (
                 <li
                   key={step}
                   className="flex items-start gap-3 rounded-lg border border-slate-800/80 bg-navy-950/65 p-3 text-sm text-slate-200"
@@ -627,214 +710,7 @@ function LiveRiskReportView({ report }: { report: LiveAnalysisReport }) {
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   <span>
                     <span className="font-mono text-xs text-slate-400 mr-1.5">
-                      0{index + 1}.
-                    </span>
-                    {step}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function DemoArchiveView({ report }: { report: ScanResult }) {
-  const categoryStyle = RISK_CATEGORY_STYLES[report.riskCategory];
-
-  return (
-    <div className="space-y-6">
-      <DemoDataBanner context="Phase 1 Demonstration Record: Showing archived mock threat intelligence. Submit a new item in Universal Scanner to inspect live Phase 3 risk assessments." />
-
-      <Card className={cn('overflow-hidden', categoryStyle.borderClass)}>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-            <div className="flex flex-col items-center justify-center lg:col-span-3">
-              <RiskGauge score={report.riskScore} category={report.riskCategory} />
-              <span className="mt-2 rounded-full border border-slate-700 bg-navy-950/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
-                DEMO SCORE
-              </span>
-            </div>
-
-            <div className="space-y-5 lg:col-span-9">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-sm font-semibold text-cyan-300">
-                    {report.id}
-                  </span>
-                  <ScanTypeBadge mode={report.mode} />
-                  <RiskBadge category={report.riskCategory} />
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                      STATUS_STYLES[report.status]
-                    )}
-                  >
-                    {report.status}
-                  </span>
-                </div>
-                <span className="text-xs text-slate-400">
-                  Inspected {formatDateTime(report.submittedAt)}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="rounded-xl border border-slate-800/80 bg-navy-950/75 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Threat Type
-                  </p>
-                  <p className="mt-1.5 text-sm font-semibold text-white">{report.threatType}</p>
-                </div>
-
-                <div className="rounded-xl border border-slate-800/80 bg-navy-950/75 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Risk Category
-                  </p>
-                  <p className={cn('mt-1.5 text-sm font-bold', categoryStyle.textClass)}>
-                    {report.riskCategory} ({report.riskScore}/100)
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-800/80 bg-navy-950/75 p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Confidence
-                    </p>
-                    <span className="font-mono text-sm font-bold text-cyan-300 tabular-nums">
-                      {report.confidence}%
-                    </span>
-                  </div>
-                  <Progress value={report.confidence} className="mt-2.5" />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-800/80 bg-navy-950/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Submitted Artifact Preview
-                </p>
-                <p className="mt-1.5 break-all font-mono text-xs sm:text-sm text-slate-200">
-                  {report.targetPreview}
-                </p>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-cyan-400" />
-              <CardTitle>Threat Indicators</CardTitle>
-            </div>
-            <CardDescription>
-              Signals evaluated during inspection ({report.indicators.length} checks)
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {report.indicators.map((indicator) => (
-              <div
-                key={indicator.id}
-                className="rounded-xl border border-slate-800/85 bg-navy-950/70 p-4 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-white">{indicator.label}</h4>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        'rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase',
-                        SEVERITY_STYLES[indicator.severity]
-                      )}
-                    >
-                      {indicator.severity}
-                    </span>
-                    <Badge variant={indicator.status === 'Passed' ? 'safe' : 'outline'}>
-                      {indicator.status}
-                    </Badge>
-                  </div>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {indicator.summary}
-                </p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-5">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-cyan-400" />
-              <CardTitle>Extracted Evidence</CardTitle>
-            </div>
-            <CardDescription>
-              Tokens, domains, and artifact metadata surfaced safely as plain text
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {report.evidence.map((item) => (
-              <div
-                key={item.id}
-                className={cn(
-                  'rounded-xl border p-3.5',
-                  item.highlight
-                    ? 'border-red-500/35 bg-red-500/[0.06]'
-                    : 'border-slate-800/85 bg-navy-950/70'
-                )}
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  {item.label}
-                </p>
-                <p
-                  className={cn(
-                    'mt-1 break-all font-mono text-xs sm:text-sm',
-                    item.highlight ? 'text-red-200' : 'text-slate-200'
-                  )}
-                >
-                  {item.value}
-                </p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-6">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Lightbulb className="h-5 w-5 text-cyan-400" />
-              <CardTitle>Explanation</CardTitle>
-            </div>
-            <CardDescription>Why this artifact received its demonstration verdict</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-slate-200 leading-relaxed">{report.explanation}</p>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-6">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-emerald-400" />
-              <CardTitle>Recommended Actions</CardTitle>
-            </div>
-            <CardDescription>Immediate protective steps before proceeding</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-3">
-              {report.recommendations.map((step, index) => (
-                <li
-                  key={step}
-                  className="flex items-start gap-3 rounded-lg border border-slate-800/80 bg-navy-950/65 p-3 text-sm text-slate-200"
-                >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>
-                    <span className="font-mono text-xs text-slate-400 mr-1.5">
-                      0{index + 1}.
+                      {String(index + 1).padStart(2, '0')}.
                     </span>
                     {step}
                   </span>
@@ -851,24 +727,90 @@ function DemoArchiveView({ report }: { report: ScanResult }) {
 export function ResultsPage() {
   const { scanId } = useParams<{ scanId?: string }>();
   const navigate = useNavigate();
-  const { scans, latestScan, liveReports, latestLiveReport, getLiveReportById, getScanById } =
-    useScanStore();
+  const { historyRecords, latestReport, getReportById, preferences } = useScanStore();
 
-  const matchedLive = scanId ? getLiveReportById(scanId) : latestLiveReport;
-  const matchedDemo = scanId ? getScanById(scanId) : undefined;
+  const matchedReport = scanId ? getReportById(scanId) : latestReport ?? undefined;
+  const activeReport = matchedReport ?? latestReport;
+  const isMissingRequestedId = Boolean(scanId && !matchedReport && latestReport);
 
-  const isMissingRequestedId = Boolean(scanId && !matchedLive && !matchedDemo);
-  const activeId = matchedLive?.scanId ?? matchedDemo?.id ?? latestScan.id;
+  const [displayLanguage, setDisplayLanguage] = useState<ExplanationLanguage>(
+    activeReport?.language ?? preferences.explanationLanguage
+  );
+  const [downloadedFile, setDownloadedFile] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeReport) {
+      setDisplayLanguage(activeReport.language);
+    }
+    setDownloadedFile(null);
+  }, [activeReport?.scanId, activeReport?.language]);
+
+  function handleDownloadPdf() {
+    if (!activeReport) return;
+    const filename = downloadScanPdf(activeReport, displayLanguage);
+    setDownloadedFile(filename);
+  }
+
+  if (!activeReport) {
+    return (
+      <div className="space-y-6">
+        {scanId && (
+          <Alert variant="warning">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Scan Report Not Found Locally</AlertTitle>
+            <AlertDescription>
+              No saved local report matched <span className="font-mono font-semibold">{scanId}</span>.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <Card>
+          <CardContent className="py-16 text-center space-y-4">
+            <ScanSearch className="mx-auto h-10 w-10 text-cyan-400/80" />
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-semibold text-white">No Local Scan Reports Available</h2>
+              <p className="mx-auto max-w-md text-sm text-slate-400">
+                ScamShield AI does not display mock reports. Run a scan in Universal Scanner to inspect
+                a message, URL, email, or screenshot and export a PDF security report.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <Button asChild>
+                <Link to="/scanner">
+                  <ScanSearch className="h-4 w-4" />
+                  Launch Universal Scanner
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/dashboard">Return to Dashboard</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
       {isMissingRequestedId && (
         <Alert variant="warning">
           <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Scan ID Not Found in Current Session</AlertTitle>
+          <AlertTitle>Scan ID Not Found in Local Storage</AlertTitle>
           <AlertDescription>
             Could not locate <span className="font-mono font-semibold">{scanId}</span>. Showing the
-            most recent report instead.
+            most recent local report instead.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {downloadedFile && (
+        <Alert variant="safe">
+          <CheckCircle2 className="h-4 w-4" />
+          <AlertTitle>PDF Security Report Generated</AlertTitle>
+          <AlertDescription>
+            Downloaded <span className="font-mono text-xs">{downloadedFile}</span> directly from your
+            browser.
           </AlertDescription>
         </Alert>
       )}
@@ -884,38 +826,32 @@ export function ResultsPage() {
           <Button size="sm" asChild>
             <Link to="/scanner">
               <ScanSearch className="h-3.5 w-3.5" />
-              New Live Scan
+              New Scan
             </Link>
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleDownloadPdf}>
+            <Download className="h-3.5 w-3.5 text-cyan-300" />
+            Download PDF Report
           </Button>
         </div>
 
         <div className="flex items-center gap-2.5 w-full sm:w-auto">
           <span className="text-xs font-medium text-slate-400 shrink-0">Report:</span>
-          <Select value={activeId} onValueChange={(nextId) => navigate(`/results/${nextId}`)}>
+          <Select
+            value={activeReport.scanId}
+            onValueChange={(nextId) => navigate(`/results/${nextId}`)}
+          >
             <SelectTrigger className="w-full sm:w-[300px]">
               <SelectValue placeholder="Select analysis report" />
             </SelectTrigger>
             <SelectContent>
-              {liveReports.length > 0 && (
-                <SelectGroup>
-                  <SelectLabel className="px-2 py-1 text-[11px] uppercase tracking-wider text-cyan-400">
-                    Session Live Risk Reports
-                  </SelectLabel>
-                  {liveReports.map((item) => (
-                    <SelectItem key={item.scanId} value={item.scanId}>
-                      <span className="font-mono text-xs">{item.scanId}</span> • {item.riskLevel} (
-                      {item.riskScore})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              )}
               <SelectGroup>
-                <SelectLabel className="px-2 py-1 text-[11px] uppercase tracking-wider text-slate-400">
-                  Phase 1 Demo Archive
+                <SelectLabel className="px-2 py-1 text-[11px] uppercase tracking-wider text-cyan-400">
+                  Browser-Local Scan History ({historyRecords.length})
                 </SelectLabel>
-                {scans.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    <span className="font-mono text-xs">{item.id}</span> • {item.riskCategory} (
+                {historyRecords.map((item) => (
+                  <SelectItem key={item.scanId} value={item.scanId}>
+                    <span className="font-mono text-xs">{item.scanId}</span> • {item.riskLevel} (
                     {item.riskScore})
                   </SelectItem>
                 ))}
@@ -925,11 +861,11 @@ export function ResultsPage() {
         </div>
       </div>
 
-      {matchedLive ? (
-        <LiveRiskReportView report={matchedLive} />
-      ) : (
-        <DemoArchiveView report={matchedDemo ?? latestScan} />
-      )}
+      <ReportDetailsView
+        report={activeReport}
+        displayLanguage={displayLanguage}
+        onLanguageChange={setDisplayLanguage}
+      />
     </div>
   );
 }

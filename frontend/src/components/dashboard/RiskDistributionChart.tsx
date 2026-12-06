@@ -1,3 +1,4 @@
+import { BarChart3, PieChart as PieIcon } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -11,16 +12,19 @@ import {
   YAxis,
 } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import type { RiskDistributionItem, WeeklyTrendPoint } from '@/types/scan.types';
+import type {
+  LocalRiskDistributionItem,
+  ScanTypeDistributionItem,
+} from '@/types/scan.types';
 
 interface RiskDistributionChartProps {
-  distribution: RiskDistributionItem[];
-  weeklyTrend: WeeklyTrendPoint[];
+  distribution: LocalRiskDistributionItem[];
+  scanTypeDistribution: ScanTypeDistributionItem[];
 }
 
 export function RiskDistributionChart({
   distribution,
-  weeklyTrend,
+  scanTypeDistribution,
 }: RiskDistributionChartProps) {
   const totalCount = distribution.reduce((acc, item) => acc + item.count, 0);
 
@@ -32,54 +36,66 @@ export function RiskDistributionChart({
             <div>
               <CardTitle>Risk Distribution</CardTitle>
               <CardDescription className="mt-1">
-                Breakdown by threat severity (Mock Dataset)
+                Breakdown by risk level (Browser-Local History)
               </CardDescription>
             </div>
             <span className="rounded-md border border-slate-700/80 bg-navy-950/70 px-2.5 py-1 font-mono text-xs text-slate-300 tabular-nums">
-              {totalCount} total
+              {totalCount} local
             </span>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="h-[220px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={distribution}
-                  dataKey="count"
-                  nameKey="category"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={56}
-                  outerRadius={84}
-                  paddingAngle={3}
-                  stroke="rgba(8,16,32,0.9)"
-                  strokeWidth={2}
-                >
-                  {distribution.map((entry) => (
-                    <Cell key={entry.category} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#081020',
-                    borderColor: '#1e293b',
-                    borderRadius: '0.6rem',
-                    color: '#f8fafc',
-                    fontSize: '12px',
-                  }}
-                  itemStyle={{ color: '#e2e8f0' }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          {totalCount === 0 ? (
+            <div className="flex h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-navy-950/50 text-center px-4">
+              <PieIcon className="h-8 w-8 text-slate-600 mb-2" />
+              <p className="text-sm font-medium text-slate-300">No local scan data yet</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Complete your first scan to populate real risk-level distribution charts.
+              </p>
+            </div>
+          ) : (
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={distribution.filter((d) => d.count > 0)}
+                    dataKey="count"
+                    nameKey="label"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={56}
+                    outerRadius={84}
+                    paddingAngle={3}
+                    stroke="rgba(8,16,32,0.9)"
+                    strokeWidth={2}
+                  >
+                    {distribution
+                      .filter((d) => d.count > 0)
+                      .map((entry) => (
+                        <Cell key={entry.level} fill={entry.color} />
+                      ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#081020',
+                      borderColor: '#1e293b',
+                      borderRadius: '0.6rem',
+                      color: '#f8fafc',
+                      fontSize: '12px',
+                    }}
+                    itemStyle={{ color: '#e2e8f0' }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
 
-          <div className="mt-2 grid grid-cols-2 gap-2.5">
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
             {distribution.map((item) => {
               const pct = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0;
               return (
                 <div
-                  key={item.category}
+                  key={item.level}
                   className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-navy-950/60 px-3 py-2 text-xs"
                 >
                   <div className="flex items-center gap-2">
@@ -87,7 +103,7 @@ export function RiskDistributionChart({
                       className="h-2.5 w-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: item.color }}
                     />
-                    <span className="text-slate-300 font-medium">{item.category}</span>
+                    <span className="text-slate-300 font-medium">{item.label}</span>
                   </div>
                   <span className="font-mono text-slate-200 tabular-nums">
                     {item.count} <span className="text-slate-500">({pct}%)</span>
@@ -103,9 +119,9 @@ export function RiskDistributionChart({
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>7-Day Scan & Threat Volume</CardTitle>
+              <CardTitle>Scan-Type Distribution</CardTitle>
               <CardDescription className="mt-1">
-                Daily inspection volume vs flagged threats (Mock Telemetry)
+                Scans vs high-risk or confirmed threats by inspection mode (Browser-Local)
               </CardDescription>
             </div>
             <div className="flex items-center gap-4 text-xs text-slate-400">
@@ -115,45 +131,73 @@ export function RiskDistributionChart({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-red-500" />
-                Threats Flagged
+                High-Risk / Confirmed
               </span>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="h-[285px] w-full pt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={weeklyTrend} barGap={6}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" vertical={false} />
-                <XAxis
-                  dataKey="day"
-                  stroke="#94a3b8"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  stroke="#94a3b8"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  width={32}
-                />
-                <Tooltip
-                  cursor={{ fill: 'rgba(56, 189, 248, 0.06)' }}
-                  contentStyle={{
-                    backgroundColor: '#081020',
-                    borderColor: '#1e293b',
-                    borderRadius: '0.6rem',
-                    color: '#f8fafc',
-                    fontSize: '12px',
-                  }}
-                />
-                <Bar dataKey="scans" name="Total Scans" fill="#3B82F6" radius={[5, 5, 0, 0]} maxBarSize={24} />
-                <Bar dataKey="threats" name="Threats Flagged" fill="#EF4444" radius={[5, 5, 0, 0]} maxBarSize={24} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {totalCount === 0 ? (
+            <div className="flex h-[285px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-navy-950/50 text-center px-4">
+              <BarChart3 className="h-8 w-8 text-slate-600 mb-2" />
+              <p className="text-sm font-medium text-slate-300">No scans recorded locally</p>
+              <p className="mt-1 max-w-md text-xs text-slate-500">
+                Run checks across Message, URL, Email, Screenshot, or Combined scanners to track
+                distribution directly inside this browser.
+              </p>
+            </div>
+          ) : (
+            <div className="h-[285px] w-full pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={scanTypeDistribution} barGap={6}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="rgba(148,163,184,0.12)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    stroke="#94a3b8"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    stroke="#94a3b8"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    width={32}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(56, 189, 248, 0.06)' }}
+                    contentStyle={{
+                      backgroundColor: '#081020',
+                      borderColor: '#1e293b',
+                      borderRadius: '0.6rem',
+                      color: '#f8fafc',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar
+                    dataKey="count"
+                    name="Total Scans"
+                    fill="#3B82F6"
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={32}
+                  />
+                  <Bar
+                    dataKey="highRiskOrConfirmed"
+                    name="High-Risk / Confirmed"
+                    fill="#EF4444"
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={32}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

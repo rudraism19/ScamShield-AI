@@ -109,7 +109,7 @@ export function PublicLayout() {
               </p>
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs text-cyan-300">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Phase 1 Foundation — Architecture & Frontend Demo
+                Zero-Login Privacy-First Threat Analysis
               </div>
             </div>
 
@@ -120,7 +120,7 @@ export function PublicLayout() {
               <ul className="mt-3 space-y-2.5 text-sm text-slate-400">
                 <li>
                   <Link to="/dashboard" className="hover:text-cyan-300 transition-colors">
-                    Dashboard Overview
+                    Local Dashboard
                   </Link>
                 </li>
                 <li>
@@ -129,13 +129,18 @@ export function PublicLayout() {
                   </Link>
                 </li>
                 <li>
-                  <Link to="/results" className="hover:text-cyan-300 transition-colors">
-                    Results Inspector
+                  <Link to="/history" className="hover:text-cyan-300 transition-colors">
+                    Local Scan History
                   </Link>
                 </li>
                 <li>
-                  <Link to="/history" className="hover:text-cyan-300 transition-colors">
-                    Scan History
+                  <Link to="/community-report" className="hover:text-cyan-300 transition-colors">
+                    Report URL (Unverified)
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/privacy" className="hover:text-cyan-300 transition-colors">
+                    Privacy Center
                   </Link>
                 </li>
               </ul>
@@ -172,7 +177,7 @@ export function PublicLayout() {
 
           <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
             <p>© {new Date().getFullYear()} ScamShield AI. Detect. Understand. Protect.</p>
-            <p>Phase 1 Demonstration Environment • Mock threat intelligence active</p>
+            <p>Zero-Login Privacy Architecture • Browser-local persistence enabled</p>
           </div>
         </div>
       </footer>
