@@ -1,0 +1,19 @@
+<svg width="720" height="440" viewBox="0 0 720 440" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="720" height="440" rx="16" fill="#0B1325" />
+  <rect x="24" y="24" width="672" height="54" rx="10" fill="#131F3A" stroke="#23365E" />
+  <circle cx="52" cy="51" r="8" fill="#EF4444" />
+  <circle cx="76" cy="51" r="8" fill="#F59E0B" />
+  <circle cx="100" cy="51" r="8" fill="#10B981" />
+  <text x="132" y="56" fill="#94A3B8" font-family="monospace" font-size="14">SMS Inbox — +1 (833) 902-4419 [Unverified Sender]</text>
+
+  <rect x="36" y="106" width="520" height="178" rx="16" fill="#172442" stroke="#EF4444" stroke-opacity="0.45" stroke-width="1.5" />
+  <text x="58" y="142" fill="#F8FAFC" font-family="sans-serif" font-size="18" font-weight="700">URGENT SECURITY NOTICE: Account Suspended</text>
+  <text x="58" y="174" fill="#CBD5E1" font-family="sans-serif" font-size="15">We detected unauthorized login activity on your payroll wallet.</text>
+  <text x="58" y="200" fill="#CBD5E1" font-family="sans-serif" font-size="15">Verify your identity within 2 hours to avoid permanent freeze:</text>
+  <rect x="58" y="222" width="440" height="38" rx="8" fill="#091122" stroke="#38BDF8" stroke-opacity="0.4" />
+  <text x="74" y="246" fill="#38BDF8" font-family="monospace" font-size="14">https://verify-payroIl-secure-portal.top/login</text>
+
+  <rect x="36" y="314" width="648" height="90" rx="12" fill="#101B33" stroke="#1E293B" />
+  <text x="58" y="348" fill="#F97316" font-family="sans-serif" font-size="14" font-weight="700">DEMO SCREENSHOT ARTIFACT (PHASE 1 SAMPLE)</text>
+  <text x="58" y="376" fill="#94A3B8" font-family="sans-serif" font-size="13">Demonstrates homoglyph domain ("payroIl" with capital i), urgency pressure, and unsolicited link.</text>
+</svg>
