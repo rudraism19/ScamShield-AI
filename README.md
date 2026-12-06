@@ -2,32 +2,39 @@
 
 **Detect. Understand. Protect.**
 
-ScamShield AI is an AI-powered digital scam detection platform designed to help users verify suspicious messages, URLs, emails, screenshots, and combined artifacts before clicking links, replying, or disclosing sensitive credentials.
+ScamShield AI is a **zero-login, privacy-first**, AI-powered digital scam detection platform designed to help users verify suspicious messages, URLs, emails, screenshots, and combined artifacts before clicking links, replying, or disclosing sensitive credentials.
 
-> **Current Phase:** **Phase 3 — Intelligent Risk Engine & Explainable AI**
+> **Current Phase:** **Phase 4 — Local Persistence, Dashboard & Advanced User Experience**
 >
-> Phase 3 adds deterministic, reproducible risk scoring (0–100), multi-source evidence aggregation (`Gemini`, `Google Safe Browsing v5`, `VirusTotal v3`, `URLhaus`, `PhishTank`, and deterministic rules), multi-label threat classification, independent confidence assessment, explainable per-indicator analysis (English & Hindi), context-specific recommendations, and `POST /api/analyze/combined`. Dashboard summary statistics and the Phase 1 demo archive remain clearly labelled as mock data until Phase 4 database persistence.
+> Phase 4 removes all mock statistics and demonstration archives, replaces them with privacy-sanitized **browser `localStorage` persistence**, adds real **browser-local Dashboard analytics**, adds **Hinglish** multilingual explanations alongside English and Hindi, adds downloadable **PDF Security Reports**, adds **anonymous `UNVERIFIED` URL reporting** via a documented local storage adapter, and introduces a transparent **Privacy Center**. ScamShield AI requires **no user login, no Supabase, and no external database**.
 
 ---
 
-## Features (Phases 1–3)
+## Features (Phases 1–4)
 
-- **Landing Experience (`/`)** — Brand identity, capability overview, workflow explanation, and security architecture
-- **Security Overview Dashboard (`/dashboard`)** — Mock Phase 1 KPIs and Recharts visualizations (preserved until Phase 4)
+- **Zero-Login, Privacy-First Local Architecture**
+  - Immediate access without accounts, profiles, passwords, or cloud history tracking.
+  - Strictly sanitizes records before writing to browser `localStorage` (`scamshield.history.v1`): stores `scanId`, timestamp, scan mode, risk score, risk level, categories, verification status, confidence, and redacted metadata.
+  - **Never stores** original messages, passwords, OTPs/PINs, full email contents, personal sender/reply-to addresses, URL query tokens, or uploaded screenshots / OCR dumps.
+- **Browser-Local Security Overview Dashboard (`/dashboard`)**
+  - Displays real local KPIs computed strictly from `localStorage` (`Total Scans`, `Confirmed Threats`, `High-Risk Scans`, `Avg. Risk Score`) — zero fabricated numbers.
+  - Renders **Risk Distribution** and **Scan-Type Distribution** Recharts visualizations with helpful empty states for first-time users.
+- **Persistent Local Scan History (`/history`)**
+  - Survives browser reloads, handles quota errors and corrupted records gracefully, and supports search, scan-type/risk-level/verdict filtering, sorting, per-entry deletion, and **Clear All History**.
 - **Live Universal Scanner (`/scanner`)**
-  - **Message (`POST /api/analyze/message`)**: Social-engineering, OTP theft, fake job offers, advance-fee, lottery, scholarship, investment fraud, and embedded URL checks
-  - **URL (`POST /api/analyze/url`)**: SSRF-protected URL parsing, structural inspection, Safe Browsing v5 (`application/x-protobuf`), optional VirusTotal v3, URLhaus, PhishTank, and Gemini reasoning
-  - **Email (`POST /api/analyze/email`)**: Sender/display-name/Reply-To mismatch checks, `.eml` parsing (`mailparser`), link checks, and honest unverified SPF/DKIM/DMARC status
-  - **Screenshot (`POST /api/analyze/image`)**: In-memory PNG/JPEG/WEBP upload (`multer`) with magic-byte validation, explicit user consent, and Gemini Vision OCR + threat analysis
-  - **Combined (`POST /api/analyze/combined`)**: Multi-artifact correlation invoking only applicable detection modules
-  - **Multilingual Output (`English` / `हिन्दी`)**: Language selector on Universal Scanner generating English or Hindi explanations and safety actions while keeping machine-readable categories and verbatim evidence consistent
-- **Explainable Risk Results (`/results` & `/results/:scanId`)**
-  - Prominent 0–100 Risk Gauge & Risk Level (`LOW`, `MODERATE`, `HIGH`, `CRITICAL`)
-  - Separate Confidence Assessment (`LOW`, `MODERATE`, `HIGH` + source-agreement explanation)
-  - Verification Status (`VERIFIED_THREAT`, `SUSPICIOUS_UNVERIFIED`, `NO_KNOWN_THREAT_FOUND`, `INCONCLUSIVE`)
-  - Visual separation between Confirmed Threats (`CONFIRMED_THREAT`) and Suspicious Indicators (`SUSPICIOUS_INDICATOR`)
-  - Per-indicator Explainable AI breakdown (`What Was Detected`, `Where It Appeared`, `Why Suspicious`, `Supporting Evidence`, `What Remains Uncertain`)
-  - Source Verification Status cards and context-specific recommendations (including India `1930` / `cybercrime.gov.in` guidance when financial fraud is detected)
+  - **Message (`POST /api/analyze/message`)**: Social-engineering, OTP theft, fake job offers, advance-fee, lottery, scholarship, investment fraud, and embedded URL checks.
+  - **URL (`POST /api/analyze/url`)**: SSRF-protected URL parsing, structural inspection, Safe Browsing v5 (`application/x-protobuf`), optional VirusTotal v3, URLhaus, PhishTank, and Gemini reasoning.
+  - **Email (`POST /api/analyze/email`)**: Sender/display-name/Reply-To mismatch checks, `.eml` parsing (`mailparser`), link checks, and honest unverified SPF/DKIM/DMARC status.
+  - **Screenshot (`POST /api/analyze/image`)**: In-memory PNG/JPEG/WEBP upload (`multer`) with magic-byte validation, explicit user consent, and Gemini Vision OCR + threat analysis.
+  - **Combined (`POST /api/analyze/combined`)**: Multi-artifact correlation invoking only applicable detection modules.
+  - **Multilingual Support (`English`, `हिन्दी (Hindi)`, `Hinglish`)**: Persisted user language preference on Scanner plus instant language switching on Results while keeping numeric scores, categories, and machine-readable evidence unchanged.
+- **Explainable Results & Downloadable PDF Security Reports (`/results` & `/results/:scanId`)**
+  - Generates downloadable executive PDF reports (`ScamShield-Report-<scanId>.pdf`) via `jsPDF` containing branding, scan ID, timestamp, risk score & classification, confidence, threat categories, verification status, evidence, explanations (including Unicode Hindi support), and safety recommendations (including India helpline `1930` & `https://cybercrime.gov.in` when financial fraud triggers).
+- **Anonymous Community URL Reporting (`/community-report`)**
+  - Anonymous suspicious URL submission UI using `LocalStorageCommunityAdapter` (`CommunityReportStorageAdapter`).
+  - Explicitly stamps every submission **`UNVERIFIED`** (`browser_local_only`) and does not claim global persistence or cross-user community intelligence.
+- **Privacy Center (`/privacy`)**
+  - Explains zero-login privacy, local history redaction rules, third-party API boundaries, and server data retention, with live storage footprint inspection and working controls to clear history, clear community reports, reset preferences, or wipe all browser data.
 
 ---
 
@@ -68,13 +75,15 @@ ScamShield-AI/
 ├── frontend/
 │   ├── src/
 │   │   ├── assets/          # Brand SVG emblem & sample screenshot asset
-│   │   ├── components/      # UI primitives, scanner forms (incl. Combined), RiskGauge, charts
-│   │   ├── hooks/           # API health check hook & session scan store
+│   │   ├── components/      # UI primitives, 5 scanner forms, RiskGauge, local analytics charts
+│   │   ├── hooks/           # API health check hook & localStorage-backed ScanStoreProvider
 │   │   ├── layouts/         # PublicLayout & AppLayout
-│   │   ├── pages/           # Landing, Dashboard, Scanner, Results, History, NotFound
-│   │   ├── services/        # Typed API client, health, live analysis & Phase 1 mock archive
+│   │   ├── pages/           # Landing, Dashboard, Scanner, Results, History, CommunityReport, PrivacyCenter
+│   │   ├── services/        # Typed API client, localHistoryService, preferencesService,
+│   │   │                    # pdfReportService, communityReportService
 │   │   ├── types/           # TypeScript domain models
-│   │   └── utils/           # Classname helper, validators, formatters & risk styles
+│   │   └── utils/           # Classname helper, validators, formatters, localization & risk styles
+│   ├── tests/               # Frontend Vitest suite (redaction, recovery, charts, PDF, adapter)
 │   ├── .env.example
 │   └── package.json
 ├── backend/
@@ -83,9 +92,9 @@ ScamShield-AI/
 │   │   ├── controllers/     # health, scan validation & analysis controllers
 │   │   ├── middleware/      # Helmet/CORS/rate-limit, Zod validator, multer upload, error handler
 │   │   ├── routes/          # /api/health, /api/scans, /api/analyze/*
-│   │   ├── services/        # Gemini, Safe Browsing v5, VirusTotal v3, URLhaus, PhishTank,
-│   │   │                    # evidence, riskScoring, classification, confidence, explanation,
-│   │   │                    # recommendation, report & 5 domain analyzers
+│   │   ├── services/        # Gemini (EN/HI/Hinglish), Safe Browsing v5, VirusTotal v3, URLhaus,
+│   │   │                    # PhishTank, evidence, riskScoring, classification, confidence,
+│   │   │                    # explanation, recommendation, report & 5 domain analyzers
 │   │   ├── types/           # Unified report & API TypeScript contracts
 │   │   └── utils/           # AppError, asyncHandler, urlValidator, socialEngineeringDetector
 │   ├── tests/               # Vitest unit, Supertest route & Phase 3 risk engine test suites
@@ -94,30 +103,6 @@ ScamShield-AI/
 ├── .gitignore
 └── README.md
 ```
-
----
-
-## Environment Configuration
-
-### `backend/.env.example`
-
-```env
-PORT=5000
-GEMINI_API_KEY=
-GEMINI_MODEL=
-SAFE_BROWSING_API_KEY=
-VIRUSTOTAL_API_KEY=
-URLHAUS_API_KEY=
-PHISHTANK_API_KEY=
-```
-
-- `GEMINI_API_KEY`: Required for Gemini text/image reasoning (`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`).
-- `SAFE_BROWSING_API_KEY`: Required for Google Safe Browsing API v5 URL lookups.
-- `VIRUSTOTAL_API_KEY`: Optional VirusTotal v3 API key.
-- `URLHAUS_API_KEY`: Optional abuse.ch URLhaus Auth-Key.
-- `PHISHTANK_API_KEY`: Optional PhishTank app key (falls back to public rate-limited check when omitted).
-
-> **Security Note:** Never commit actual API keys or expose backend secrets via `VITE_*` variables.
 
 ---
 
@@ -132,34 +117,6 @@ PHISHTANK_API_KEY=
 
 ### Frontend (`frontend/`)
 - `npm run dev` — Start Vite dev server (`http://127.0.0.1:5173`)
+- `npm test` — Run frontend Vitest unit suite (`tests/phase4.localServices.test.ts`)
 - `npm run typecheck` — Run TypeScript project checks (`tsc -b --noEmit`)
 - `npm run build` — Typecheck and bundle production assets into `frontend/dist/`
-
----
-
-## API Documentation (Phase 3)
-
-All `POST /api/analyze/*` endpoints (`message`, `url`, `email`, `image`, `combined`) return the unified Zod-validated Phase 3 JSON report:
-
-```json
-{
-  "success": true,
-  "scanId": "SCN-...",
-  "mode": "url",
-  "language": "en",
-  "riskScore": 80,
-  "riskLevel": "CRITICAL",
-  "categories": ["Phishing", "Brand impersonation", "Malware distribution"],
-  "confidence": {
-    "level": "HIGH",
-    "explanation": "..."
-  },
-  "verificationStatus": "VERIFIED_THREAT",
-  "indicators": [],
-  "evidence": [],
-  "indicatorExplanations": [],
-  "explanation": "",
-  "recommendations": [],
-  "sourceStatuses": {}
-}
-```
