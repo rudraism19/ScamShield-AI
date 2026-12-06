@@ -339,8 +339,8 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
       }
     );
 
-    expect(report.providers.safeBrowsing.status).toBe('unavailable');
-    expect(report.verdict).toBe('inconclusive');
+    expect(report.providers?.safeBrowsing?.status ?? report.sourceStatuses.safeBrowsing.status).toBe('unavailable');
+    expect(report.verificationStatus).toBe('INCONCLUSIVE');
   });
 
   it('distinguishes suspicious URL structural traits from confirmed Safe Browsing reputation', async () => {
@@ -356,11 +356,21 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
           status: 'not_configured',
           message: 'Optional key missing.',
         }),
+        checkUrlHaus: async () => ({
+          status: 'not_configured',
+          threats: [],
+          message: 'Optional key missing.',
+        }),
+        checkPhishTank: async () => ({
+          status: 'no_match',
+          threats: [],
+          message: 'Not in database.',
+        }),
         analyzeText: async () => ({
           data: null,
           provider: {
             status: 'unavailable',
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.5-flash-lite',
             message: 'GEMINI_API_KEY not configured.',
           },
         }),
@@ -369,9 +379,9 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
 
     expect(report.urlDetails?.hostname).toBe('login-micros0ft-support.top');
     expect(report.urlDetails?.suspiciousCharacteristics.length).toBeGreaterThan(0);
-    expect(report.providers.safeBrowsing.status).toBe('no_match');
-    expect(report.verdict).toBe('suspicious');
-    expect('riskScore' in report).toBe(false);
+    expect(report.sourceStatuses.safeBrowsing.status).toBe('no_match');
+    expect(report.verificationStatus).toBe('SUSPICIOUS_UNVERIFIED');
+    expect(report.riskScore).toBeGreaterThan(0);
   });
 
   it('analyzes email display-name mismatch, reply-to mismatch, mailparser .eml input, and never falsely claims SPF/DKIM/DMARC pass', async () => {
@@ -402,7 +412,7 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
             evidenceQuotes: ['Urgent wire transfer verification'],
             recommendations: ['Verify through official PayPal portal.'],
           },
-          provider: { status: 'completed', model: 'gemini-2.5-flash', message: 'OK' },
+          provider: { status: 'completed', model: 'gemini-3.5-flash-lite', message: 'OK' },
         }),
       }
     );
@@ -413,10 +423,10 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
     expect(report.emailDetails?.authenticationStatus).toBe('unverified_from_pasted_content');
     expect(
       report.indicators.some(
-        (i) => i.category === 'authentication' && i.status === 'unverified'
+        (i) => i.category === 'authentication' && i.verificationStatus === 'UNVERIFIED_CLAIM'
       )
     ).toBe(true);
-    expect(report.verdict).toBe('likely_scam');
+    expect(report.riskScore).toBeGreaterThanOrEqual(40);
   });
 
   it('analyzes message payloads and screenshot images safely with consent gating', async () => {
@@ -434,11 +444,12 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
             evidenceQuotes: [],
             recommendations: ['No action required.'],
           },
-          provider: { status: 'completed', model: 'gemini-2.5-flash', message: 'OK' },
+          provider: { status: 'completed', model: 'gemini-3.5-flash-lite', message: 'OK' },
         }),
       }
     );
-    expect(msgReport.verdict).toBe('no_threats_detected');
+    expect(msgReport.verificationStatus).toBe('NO_KNOWN_THREAT_FOUND');
+    expect(msgReport.riskScore).toBe(0);
 
     const mockFile = {
       fieldname: 'image',
@@ -450,8 +461,8 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
     } as Express.Multer.File;
 
     const noConsentImg = await analyzeScreenshot({ file: mockFile, consent: false });
-    expect(noConsentImg.providers.gemini.status).toBe('skipped');
-    expect(noConsentImg.verdict).toBe('inconclusive');
+    expect(noConsentImg.sourceStatuses.gemini.status).toBe('skipped');
+    expect(noConsentImg.verificationStatus).toBe('INCONCLUSIVE');
 
     const imgReport = await analyzeScreenshot(
       { file: mockFile, consent: true },
@@ -468,13 +479,13 @@ describe('Domain Analyzers & Social Engineering Rules', () => {
             recommendations: ['Close browser window.'],
             extractedText: 'URGENT: Account suspended! Confirm OTP immediately.',
           },
-          provider: { status: 'completed', model: 'gemini-2.5-flash', message: 'OK' },
+          provider: { status: 'completed', model: 'gemini-3.5-flash-lite', message: 'OK' },
         }),
       }
     );
-    expect(imgReport.verdict).toBe('likely_scam');
     expect(imgReport.extractedText).toContain('URGENT');
     expect(imgReport.indicators.some((i) => i.category === 'urgency')).toBe(true);
+    expect(imgReport.categories).toContain('OTP theft');
   });
 
   it('rejects malformed or non-HTTP URLs cleanly in parseAndValidateUrl', () => {
