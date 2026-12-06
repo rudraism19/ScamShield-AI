@@ -30,6 +30,11 @@
     @apply border-border;
   }
 
+  *:focus-visible {
+    outline: 2px solid rgba(34, 211, 238, 0.85);
+    outline-offset: 2px;
+  }
+
   html {
     scroll-behavior: smooth;
   }

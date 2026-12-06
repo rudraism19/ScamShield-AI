@@ -36,11 +36,11 @@ import {
 } from '@/components/ui/table';
 import { useScanStore } from '@/hooks/useScanStore';
 import { queryHistoryRecords } from '@/services/localHistoryService';
-import { downloadScanPdf } from '@/services/pdfReportService';
 import type {
   HistoryQueryFilters,
   RiskLevel,
   ScanMode,
+  StoredScanRecord,
   VerificationStatus,
 } from '@/types/scan.types';
 import { cn } from '@/utils/cn';
@@ -64,6 +64,7 @@ export function HistoryPage() {
   const [verificationFilter, setVerificationFilter] = useState<'all' | VerificationStatus>('all');
   const [sortBy, setSortBy] = useState<HistoryQueryFilters['sortBy']>('newest');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(50);
 
   const filteredRecords = useMemo(
     () =>
@@ -76,6 +77,16 @@ export function HistoryPage() {
       }),
     [historyRecords, query, modeFilter, riskFilter, verificationFilter, sortBy]
   );
+
+  const visibleRecords = useMemo(
+    () => filteredRecords.slice(0, visibleLimit),
+    [filteredRecords, visibleLimit]
+  );
+
+  async function handleExportPdf(record: StoredScanRecord) {
+    const { downloadScanPdf } = await import('@/services/pdfReportService');
+    downloadScanPdf(record, preferences.explanationLanguage);
+  }
 
   const hasActiveFilters =
     query.trim().length > 0 ||
@@ -320,7 +331,7 @@ export function HistoryPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredRecords.map((record) => {
+                    {visibleRecords.map((record) => {
                       const riskStyle = RISK_LEVEL_STYLES[record.riskLevel];
                       const verifMeta = VERIFICATION_STATUS_META[record.verificationStatus];
                       return (
@@ -396,9 +407,7 @@ export function HistoryPage() {
                                 className="h-8 px-2"
                                 title="Download PDF Security Report"
                                 aria-label={`Download PDF report for ${record.scanId}`}
-                                onClick={() =>
-                                  downloadScanPdf(record, preferences.explanationLanguage)
-                                }
+                                onClick={() => void handleExportPdf(record)}
                               >
                                 <Download className="h-3.5 w-3.5 text-cyan-300" />
                               </Button>
@@ -432,7 +441,7 @@ export function HistoryPage() {
 
               {/* Mobile & Tablet Card List */}
               <div className="space-y-3 lg:hidden">
-                {filteredRecords.map((record) => {
+                {visibleRecords.map((record) => {
                   const verifMeta = VERIFICATION_STATUS_META[record.verificationStatus];
                   return (
                     <div
@@ -478,7 +487,7 @@ export function HistoryPage() {
                           variant="outline"
                           size="sm"
                           className="h-7 px-2.5 text-xs"
-                          onClick={() => downloadScanPdf(record, preferences.explanationLanguage)}
+                          onClick={() => void handleExportPdf(record)}
                         >
                           <Download className="h-3 w-3" />
                           PDF
@@ -498,6 +507,19 @@ export function HistoryPage() {
                   );
                 })}
               </div>
+
+              {filteredRecords.length > visibleLimit && (
+                <div className="mt-4 flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setVisibleLimit((prev) => prev + 50)}
+                  >
+                    Show more ({filteredRecords.length - visibleLimit} remaining)
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </CardContent>

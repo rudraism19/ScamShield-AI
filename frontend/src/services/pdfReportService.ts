@@ -23,8 +23,18 @@ const SOURCE_LABELS: Record<string, string> = {
   phishTank: 'PhishTank',
 };
 
+function normalizePdfPunctuation(text: string): string {
+  return text
+    .replace(/\u2022/g, '-')
+    .replace(/[\u2013\u2014]/g, '--')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u20B9/g, 'Rs.')
+    .replace(/\u00A0/g, ' ');
+}
+
 function hasNonLatin1Characters(text: string): boolean {
-  return /[^\u0000-\u00FF]/.test(text);
+  return /[^\u0000-\u00FF]/.test(normalizePdfPunctuation(text));
 }
 
 function getReportTargetText(report: AnyDisplayReport): string {
@@ -50,9 +60,9 @@ function renderUnicodeImageBlock(
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    const pxPerMm = 11; // ~280 DPI equivalent for crisp Devanagari print output
+    const pxPerMm = 5; // Crisp print readability while keeping PDF output compact
     const widthPx = Math.max(200, Math.round(widthMm * pxPerMm));
-    const fontPx = Math.round(fontSizePt * 3.9);
+    const fontPx = Math.round(fontSizePt * 1.85);
     const lineHeightPx = Math.round(fontPx * 1.42);
     const fontFamily =
       '"Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", system-ui, sans-serif';
@@ -76,22 +86,22 @@ function renderUnicodeImageBlock(
 
     if (lines.length === 0) lines.push(' ');
 
-    const heightPx = lines.length * lineHeightPx + 10;
+    const heightPx = lines.length * lineHeightPx + 8;
     canvas.width = widthPx;
     canvas.height = heightPx;
 
-    ctx.fillStyle = 'rgba(255,255,255,0)';
-    ctx.clearRect(0, 0, widthPx, heightPx);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, widthPx, heightPx);
     ctx.font = `${bold ? '600' : '400'} ${fontPx}px ${fontFamily}`;
     ctx.fillStyle = colorHex;
     ctx.textBaseline = 'top';
 
     lines.forEach((line, idx) => {
-      ctx.fillText(line, 2, 4 + idx * lineHeightPx);
+      ctx.fillText(line, 2, 3 + idx * lineHeightPx);
     });
 
     return {
-      dataUrl: canvas.toDataURL('image/png'),
+      dataUrl: canvas.toDataURL('image/jpeg', 0.85),
       heightMm: heightPx / pxPerMm,
     };
   } catch {
@@ -100,8 +110,8 @@ function renderUnicodeImageBlock(
 }
 
 function toHeadlessSafeLatinText(text: string): string {
-  // Replace non-Latin characters cleanly only when headless Node environment has no Canvas 2D
-  return text.replace(/[^\u0000-\u00FF]+/g, '[non-Latin script]');
+  // Normalize typography cleanly and fall back gracefully if headless Node lacks Canvas 2D
+  return normalizePdfPunctuation(text).replace(/[^\u0000-\u00FF]+/g, '[non-Latin script]');
 }
 
 export interface BuiltPdfReport {
@@ -121,6 +131,7 @@ export function buildPdfReportDocument(
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
+    compress: true,
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -148,23 +159,26 @@ export function buildPdfReportDocument(
     const hex = options?.hex ?? '#1e293b';
     const bold = options?.bold ?? false;
 
-    if (hasNonLatin1Characters(text)) {
-      const rendered = renderUnicodeImageBlock(text, maxWidth, fontSize, hex, bold);
+    const normalizedInput = normalizePdfPunctuation(text);
+    let printable = normalizedInput;
+
+    if (hasNonLatin1Characters(normalizedInput)) {
+      const rendered = renderUnicodeImageBlock(normalizedInput, maxWidth, fontSize, hex, bold);
       if (rendered) {
         usedUnicodeRaster = true;
         ensureSpace(rendered.heightMm + 2);
-        doc.addImage(rendered.dataUrl, 'PNG', x, y - 2.5, maxWidth, rendered.heightMm);
+        doc.addImage(rendered.dataUrl, 'JPEG', x, y - 2.5, maxWidth, rendered.heightMm);
         y += rendered.heightMm + 1.5;
         return;
       }
-      text = toHeadlessSafeLatinText(text);
+      printable = toHeadlessSafeLatinText(normalizedInput);
     }
 
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(fontSize);
     doc.setTextColor(color[0], color[1], color[2]);
 
-    const lines = doc.splitTextToSize(text, maxWidth) as string[];
+    const lines = doc.splitTextToSize(printable, maxWidth) as string[];
     const lineHeight = fontSize * 0.45;
     ensureSpace(lines.length * lineHeight + 2);
     doc.text(lines, x, y);
@@ -364,7 +378,7 @@ export function buildPdfReportDocument(
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      'Generated locally in your browser by ScamShield AI • Zero-login privacy-first security report',
+      'Generated locally in your browser by ScamShield AI - Zero-login privacy-first security report',
       marginX,
       pageHeight - 7.5
     );

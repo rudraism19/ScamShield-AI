@@ -25,7 +25,7 @@ export function useApiHealth() {
     } catch {
       setHealth({
         status: 'offline',
-        message: 'Backend API offline (Demo UI active)',
+        message: 'Backend API unreachable — browser-local tools remain active',
         checkedAt: new Date().toISOString(),
       });
     }

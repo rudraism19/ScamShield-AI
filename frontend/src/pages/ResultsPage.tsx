@@ -37,7 +37,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useScanStore } from '@/hooks/useScanStore';
-import { downloadScanPdf } from '@/services/pdfReportService';
 import type {
   AnyDisplayReport,
   ExplanationLanguage,
@@ -194,7 +193,7 @@ function ReportDetailsView({
                 {report.riskLevel} RISK
               </span>
               <p className="text-center text-[11px] text-slate-400">
-                Not a probability of fraud
+                Signal score — not a guarantee or probability of fraud
               </p>
             </div>
 
@@ -737,6 +736,7 @@ export function ResultsPage() {
     activeReport?.language ?? preferences.explanationLanguage
   );
   const [downloadedFile, setDownloadedFile] = useState<string | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   useEffect(() => {
     if (activeReport) {
@@ -745,10 +745,16 @@ export function ResultsPage() {
     setDownloadedFile(null);
   }, [activeReport?.scanId, activeReport?.language]);
 
-  function handleDownloadPdf() {
-    if (!activeReport) return;
-    const filename = downloadScanPdf(activeReport, displayLanguage);
-    setDownloadedFile(filename);
+  async function handleDownloadPdf() {
+    if (!activeReport || isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const { downloadScanPdf } = await import('@/services/pdfReportService');
+      const filename = downloadScanPdf(activeReport, displayLanguage);
+      setDownloadedFile(filename);
+    } finally {
+      setIsExportingPdf(false);
+    }
   }
 
   if (!activeReport) {
@@ -829,9 +835,15 @@ export function ResultsPage() {
               New Scan
             </Link>
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={handleDownloadPdf}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isExportingPdf}
+            onClick={() => void handleDownloadPdf()}
+          >
             <Download className="h-3.5 w-3.5 text-cyan-300" />
-            Download PDF Report
+            {isExportingPdf ? 'Generating PDF...' : 'Download PDF Report'}
           </Button>
         </div>
 
@@ -841,7 +853,7 @@ export function ResultsPage() {
             value={activeReport.scanId}
             onValueChange={(nextId) => navigate(`/results/${nextId}`)}
           >
-            <SelectTrigger className="w-full sm:w-[300px]">
+            <SelectTrigger className="w-full sm:w-[300px]" aria-label="Select analysis report">
               <SelectValue placeholder="Select analysis report" />
             </SelectTrigger>
             <SelectContent>

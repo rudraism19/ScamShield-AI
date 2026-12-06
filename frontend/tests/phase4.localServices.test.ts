@@ -394,6 +394,10 @@ describe('Phase 4 Browser-Local Persistence, Privacy, Multilingual & PDF Service
       expect(built.filename).toBe('ScamShield-Report-SCN-P4TEST01.pdf');
       expect(built.doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);
       const buffer = built.doc.output('arraybuffer');
+      expect(buffer.byteLength).toBeLessThan(250_000);
+      if (lang === 'en' || lang === 'hinglish') {
+        expect(built.usedUnicodeRaster).toBe(false);
+      }
       const header = new TextDecoder().decode(new Uint8Array(buffer).slice(0, 7));
       expect(header).toBe('%PDF-1.');
     }

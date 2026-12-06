@@ -179,6 +179,12 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-cyan-500 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-950"
+      >
+        Skip to main content
+      </a>
       {/* Desktop sidebar */}
       <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-slate-800/80 bg-navy-950/90">
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
@@ -207,6 +213,7 @@ export function AppLayout() {
                 onClick={() => setSidebarOpen(true)}
                 className="inline-flex items-center justify-center rounded-lg border border-slate-800 bg-navy-900 p-2 text-slate-300 hover:text-white lg:hidden"
                 aria-label="Open navigation sidebar"
+                aria-expanded={sidebarOpen}
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -270,7 +277,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-6 sm:px-6 lg:px-8 focus:outline-none">
           <div className="mx-auto max-w-7xl">
             <Outlet />
           </div>
