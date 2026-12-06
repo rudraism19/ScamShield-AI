@@ -1,4 +1,4 @@
-import { Image, Link2, Mail, MessageSquareWarning } from 'lucide-react';
+import { Image, Layers, Link2, Mail, MessageSquareWarning } from 'lucide-react';
 import type { ScanMode } from '@/types/scan.types';
 import { cn } from '@/utils/cn';
 
@@ -25,6 +25,11 @@ const SCAN_MODE_META: Record<
     label: 'Screenshot',
     icon: Image,
     accentClass: 'text-sky-300 bg-sky-500/10 border-sky-500/25',
+  },
+  combined: {
+    label: 'Combined',
+    icon: Layers,
+    accentClass: 'text-teal-300 bg-teal-500/10 border-teal-500/25',
   },
 };
 

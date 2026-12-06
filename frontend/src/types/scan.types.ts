@@ -1,6 +1,25 @@
-export type ScanMode = 'message' | 'url' | 'email' | 'screenshot';
+export type ScanMode = 'message' | 'url' | 'email' | 'screenshot' | 'combined';
+
+export type ExplanationLanguage = 'en' | 'hi';
 
 export type RiskCategory = 'Safe' | 'Warning' | 'High Risk' | 'Critical';
+
+export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+
+export type ConfidenceLevel = 'LOW' | 'MODERATE' | 'HIGH';
+
+export type VerificationStatus =
+  | 'VERIFIED_THREAT'
+  | 'SUSPICIOUS_UNVERIFIED'
+  | 'NO_KNOWN_THREAT_FOUND'
+  | 'INCONCLUSIVE';
+
+export type FindingVerificationStatus =
+  | 'CONFIRMED_THREAT'
+  | 'SUSPICIOUS_INDICATOR'
+  | 'UNVERIFIED_CLAIM'
+  | 'NO_KNOWN_THREAT'
+  | 'SOURCE_UNAVAILABLE';
 
 export type ScanStatus = 'Completed' | 'Flagged' | 'Verified Safe';
 
@@ -41,57 +60,36 @@ export interface ScanResult {
   isDemo: true;
 }
 
-/**
- * Phase 2 Live Backend Analysis contract (no numeric risk scoring in Phase 2)
- */
-export type AnalysisVerdict =
-  | 'likely_scam'
-  | 'suspicious'
-  | 'no_threats_detected'
-  | 'inconclusive';
+export type EvidenceSource =
+  | 'deterministic'
+  | 'gemini'
+  | 'safe_browsing'
+  | 'virustotal'
+  | 'urlhaus'
+  | 'phishtank';
 
-export interface LiveAnalysisIndicator {
+export interface EvidenceFinding {
   id: string;
+  source: EvidenceSource;
+  corroboratedBy?: EvidenceSource[];
   category: string;
-  label: string;
-  severity: 'info' | 'low' | 'medium' | 'high';
-  status: 'detected' | 'clear' | 'unverified' | 'unavailable';
-  source: 'deterministic' | 'gemini' | 'safe_browsing' | 'virustotal';
-  detail: string;
-}
-
-export interface LiveAnalysisEvidence {
-  id: string;
-  label: string;
-  value: string;
-  source: 'deterministic' | 'gemini' | 'safe_browsing' | 'virustotal';
+  signalBucket: string;
+  indicator: string;
+  description: string;
+  severity: 'info' | 'low' | 'medium' | 'high' | 'critical';
+  verificationStatus: FindingVerificationStatus;
+  supportingEvidence: string[];
+  whereAppeared: string;
   highlight?: boolean;
 }
 
-export interface GeminiProviderSummary {
-  status:
-    | 'completed'
-    | 'unavailable'
-    | 'rate_limited'
-    | 'timeout'
-    | 'error'
-    | 'skipped'
-    | 'not_applicable';
-  model: string;
-  message: string;
-}
-
-export interface SafeBrowsingResult {
-  status:
-    | 'matched'
-    | 'no_match'
-    | 'unavailable'
-    | 'rate_limited'
-    | 'skipped'
-    | 'not_applicable';
-  threats: string[];
-  cacheDuration?: string;
-  message: string;
+export interface EvidenceCardItem {
+  id: string;
+  source: EvidenceSource;
+  label: string;
+  value: string;
+  verificationStatus: FindingVerificationStatus;
+  highlight?: boolean;
 }
 
 export interface VirusTotalStats {
@@ -102,20 +100,24 @@ export interface VirusTotalStats {
   timeout: number;
 }
 
-export interface VirusTotalResult {
+export interface SourceStatusEntry {
   status:
     | 'completed'
+    | 'matched'
+    | 'no_match'
     | 'pending'
     | 'not_found'
     | 'rate_limited'
+    | 'timeout'
     | 'unavailable'
     | 'not_configured'
     | 'skipped'
+    | 'error'
     | 'not_applicable';
-  urlId?: string;
-  analysisDate?: string;
-  stats?: VirusTotalStats;
   message: string;
+  model?: string;
+  threats?: string[];
+  stats?: VirusTotalStats;
 }
 
 export interface UrlInspectionDetails {
@@ -140,28 +142,77 @@ export interface EmailInspectionDetails {
   parsedFromEml: boolean;
 }
 
+export interface ScoreBreakdownItem {
+  bucket: string;
+  label: string;
+  points: number;
+  maxWeight: number;
+  matchedIndicators: string[];
+}
+
+export interface IndicatorExplanation {
+  indicatorId: string;
+  indicator: string;
+  verificationStatus: FindingVerificationStatus;
+  whatWasDetected: string;
+  whereItAppeared: string;
+  whySuspicious: string;
+  supportingEvidence: string[];
+  whatRemainsUncertain: string;
+}
+
+export interface ConfidenceAssessment {
+  level: ConfidenceLevel;
+  explanation: string;
+  factors: {
+    evidenceQuality: ConfidenceLevel;
+    independentSourcesCount: number;
+    availableSourcesCount: number;
+    totalApplicableSources: number;
+    agreement:
+      | 'AGREE'
+      | 'PARTIAL'
+      | 'CONFLICTING'
+      | 'SINGLE_SOURCE'
+      | 'INSUFFICIENT_SOURCES';
+    supportingEvidenceCount: number;
+  };
+}
+
+/**
+ * Phase 3 Unified Live Risk Assessment Report contract
+ */
 export interface LiveAnalysisReport {
-  analysisId: string;
+  success: true;
+  scanId: string;
   mode: ScanMode;
+  language: ExplanationLanguage;
   analyzedAt: string;
   targetPreview: string;
-  verdict: AnalysisVerdict;
-  verdictLabel: string;
-  threatType: string;
-  confidence: number | null;
+  riskScore: number;
+  riskLevel: RiskLevel;
+  categories: string[];
+  confidence: ConfidenceAssessment;
+  verificationStatus: VerificationStatus;
+  indicators: EvidenceFinding[];
+  evidence: EvidenceCardItem[];
+  indicatorExplanations: IndicatorExplanation[];
   summary: string;
   explanation: string;
-  indicators: LiveAnalysisIndicator[];
-  evidence: LiveAnalysisEvidence[];
   recommendations: string[];
+  sourceStatuses: {
+    deterministic: SourceStatusEntry;
+    gemini: SourceStatusEntry;
+    safeBrowsing: SourceStatusEntry;
+    virusTotal: SourceStatusEntry;
+    urlHaus: SourceStatusEntry;
+    phishTank: SourceStatusEntry;
+  };
+  scoreBreakdown: ScoreBreakdownItem[];
+  scoringMethodologyNote: string;
   extractedText?: string;
   urlDetails?: UrlInspectionDetails;
   emailDetails?: EmailInspectionDetails;
-  providers: {
-    gemini: GeminiProviderSummary;
-    safeBrowsing: SafeBrowsingResult;
-    virusTotal: VirusTotalResult;
-  };
 }
 
 export interface RiskDistributionItem {
@@ -189,6 +240,7 @@ export interface MessageScanInput {
   mode: 'message';
   content: string;
   channel?: string;
+  language?: ExplanationLanguage;
 }
 
 export interface UrlScanInput {
@@ -196,6 +248,7 @@ export interface UrlScanInput {
   url: string;
   context?: string;
   enableVirusTotal?: boolean;
+  language?: ExplanationLanguage;
 }
 
 export interface EmailScanInput {
@@ -206,6 +259,7 @@ export interface EmailScanInput {
   subject?: string;
   body?: string;
   rawEmail?: string;
+  language?: ExplanationLanguage;
 }
 
 export interface ScreenshotScanInput {
@@ -213,10 +267,30 @@ export interface ScreenshotScanInput {
   file: File;
   context?: string;
   consent: boolean;
+  language?: ExplanationLanguage;
+}
+
+export interface CombinedScanInput {
+  mode: 'combined';
+  message?: string;
+  url?: string;
+  email?: {
+    sender?: string;
+    displayName?: string;
+    replyTo?: string;
+    subject?: string;
+    body?: string;
+    rawEmail?: string;
+  };
+  file?: File;
+  consent?: boolean;
+  enableVirusTotal?: boolean;
+  language?: ExplanationLanguage;
 }
 
 export type AnyScanInput =
   | MessageScanInput
   | UrlScanInput
   | EmailScanInput
-  | ScreenshotScanInput;
+  | ScreenshotScanInput
+  | CombinedScanInput;

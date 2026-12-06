@@ -12,7 +12,7 @@ interface ScanStoreContextValue {
   liveReports: LiveAnalysisReport[];
   latestLiveReport: LiveAnalysisReport | null;
   addLiveReport: (report: LiveAnalysisReport) => void;
-  getLiveReportById: (analysisId: string) => LiveAnalysisReport | undefined;
+  getLiveReportById: (scanId: string) => LiveAnalysisReport | undefined;
   getScanById: (id: string) => ScanResult | undefined;
 }
 
@@ -22,7 +22,7 @@ export function ScanStoreProvider({ children }: { children: ReactNode }) {
   // Phase 1 mock dashboard statistics and history archive (preserved until Phase 4 database)
   const [scans] = useState<ScanResult[]>(DEMO_SCAN_RESULTS);
 
-  // Phase 2 live analysis results from real backend endpoints during this session
+  // Phase 2/3 live risk assessment reports from real backend endpoints during this session
   const [liveReports, setLiveReports] = useState<LiveAnalysisReport[]>([]);
 
   const addLiveReport = useCallback((report: LiveAnalysisReport) => {
@@ -30,7 +30,7 @@ export function ScanStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getLiveReportById = useCallback(
-    (analysisId: string) => liveReports.find((r) => r.analysisId === analysisId),
+    (scanId: string) => liveReports.find((r) => r.scanId === scanId),
     [liveReports]
   );
 

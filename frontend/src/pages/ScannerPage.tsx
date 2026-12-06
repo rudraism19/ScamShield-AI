@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Image,
+  Languages,
+  Layers,
   Link2,
   Mail,
   MessageSquareWarning,
   ShieldCheck,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CombinedScannerForm } from '@/components/scanner/CombinedScannerForm';
 import { EmailScannerForm } from '@/components/scanner/EmailScannerForm';
 import { MessageScannerForm } from '@/components/scanner/MessageScannerForm';
 import { ScreenshotScannerForm } from '@/components/scanner/ScreenshotScannerForm';
@@ -17,9 +20,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useScanStore } from '@/hooks/useScanStore';
 import { runLiveAnalysis } from '@/services/analysisService';
-import type { AnyScanInput, ScanMode } from '@/types/scan.types';
+import type { AnyScanInput, ExplanationLanguage, ScanMode } from '@/types/scan.types';
 
-const VALID_MODES: ScanMode[] = ['message', 'url', 'email', 'screenshot'];
+const VALID_MODES: ScanMode[] = ['message', 'url', 'email', 'screenshot', 'combined'];
 
 function resolveInitialMode(param: string | null): ScanMode {
   if (param && (VALID_MODES as string[]).includes(param)) {
@@ -36,6 +39,7 @@ export function ScannerPage() {
   const [activeMode, setActiveMode] = useState<ScanMode>(() =>
     resolveInitialMode(searchParams.get('mode'))
   );
+  const [language, setLanguage] = useState<ExplanationLanguage>('en');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
 
@@ -58,9 +62,9 @@ export function ScannerPage() {
     setSubmissionError(null);
 
     try {
-      const report = await runLiveAnalysis(payload);
+      const report = await runLiveAnalysis({ ...payload, language });
       addLiveReport(report);
-      navigate(`/results/${report.analysisId}`);
+      navigate(`/results/${report.scanId}`);
     } catch (error) {
       const message =
         error instanceof Error
@@ -85,16 +89,48 @@ export function ScannerPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-8">
           <CardHeader>
-            <CardTitle>Select Threat Inspection Mode</CardTitle>
-            <CardDescription>
-              Submit suspicious artifacts directly to the live Phase 2 ScamShield AI backend
-              analysis endpoints.
-            </CardDescription>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Select Threat Inspection Mode</CardTitle>
+                <CardDescription className="mt-1">
+                  Run evidence-based Phase 3 risk scoring, multi-source verification, and
+                  explainable guidance.
+                </CardDescription>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0 rounded-lg border border-slate-800 bg-navy-950/80 p-1">
+                <Languages className="ml-2 h-4 w-4 text-cyan-400" />
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setLanguage('en')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    language === 'en'
+                      ? 'bg-blue-600/85 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setLanguage('hi')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    language === 'hi'
+                      ? 'bg-blue-600/85 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  हिन्दी (Hindi)
+                </button>
+              </div>
+            </div>
           </CardHeader>
 
           <CardContent>
             <Tabs value={activeMode} onValueChange={handleTabChange}>
-              <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
+              <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
                 <TabsTrigger value="message" disabled={isSubmitting}>
                   <MessageSquareWarning className="h-4 w-4" />
                   <span>Message</span>
@@ -110,6 +146,10 @@ export function ScannerPage() {
                 <TabsTrigger value="screenshot" disabled={isSubmitting}>
                   <Image className="h-4 w-4" />
                   <span>Screenshot</span>
+                </TabsTrigger>
+                <TabsTrigger value="combined" disabled={isSubmitting}>
+                  <Layers className="h-4 w-4" />
+                  <span>Combined</span>
                 </TabsTrigger>
               </TabsList>
 
@@ -128,6 +168,10 @@ export function ScannerPage() {
               <TabsContent value="screenshot">
                 <ScreenshotScannerForm isSubmitting={isSubmitting} onSubmit={handleScanSubmit} />
               </TabsContent>
+
+              <TabsContent value="combined">
+                <CombinedScannerForm isSubmitting={isSubmitting} onSubmit={handleScanSubmit} />
+              </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
@@ -138,30 +182,29 @@ export function ScannerPage() {
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2 text-cyan-300">
                 <ShieldCheck className="h-5 w-5" />
-                <CardTitle className="text-base">Phase 2 Analysis Pipeline</CardTitle>
+                <CardTitle className="text-base">Phase 3 Risk Engine</CardTitle>
               </div>
             </CardHeader>
             <CardContent className="space-y-4 text-xs sm:text-sm text-slate-300">
               <div className="rounded-lg border border-slate-800 bg-navy-950/75 p-3.5 space-y-1">
-                <p className="font-semibold text-white">1. Deterministic &amp; SSRF-Safe Checks</p>
+                <p className="font-semibold text-white">1. Evidence Aggregation</p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Inputs are validated via Zod schemas, checked for social-engineering &amp; fake-offer
-                  signals, and inspected structurally without ever visiting untrusted URLs.
+                  Correlates deterministic checks, Gemini AI, Safe Browsing v5, VirusTotal, URLhaus,
+                  and PhishTank without double-counting overlapping signals.
                 </p>
               </div>
               <div className="rounded-lg border border-slate-800 bg-navy-950/75 p-3.5 space-y-1">
-                <p className="font-semibold text-white">2. Threat Reputation Feeds</p>
+                <p className="font-semibold text-white">2. Deterministic Risk Score (0–100)</p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  URLs query <span className="text-cyan-300">Google Safe Browsing v5</span> and
-                  optional <span className="text-cyan-300">VirusTotal v3</span>. Unavailable keys
-                  are reported honestly.
+                  Reproducible capped-bucket scoring across Confirmed URL (40), OTP/Credentials (20),
+                  Urgency (10), Brand Impersonation (10), Fake Offers (10), and Domain Traits (10).
                 </p>
               </div>
               <div className="rounded-lg border border-slate-800 bg-navy-950/75 p-3.5 space-y-1">
-                <p className="font-semibold text-white">3. Gemini Multimodal AI Reasoning</p>
+                <p className="font-semibold text-white">3. Separate Confidence &amp; Actions</p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Google Gemini analyzes text and consented screenshots inside untrusted-data
-                  boundaries to produce structured evidence and protective actions.
+                  Assesses source agreement independently from score and generates English or Hindi
+                  explanations and protective guidance.
                 </p>
               </div>
             </CardContent>
